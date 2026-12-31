@@ -2,7 +2,7 @@
 
 A Solidity lending-market MVP exploring collateralized borrowing, price-aware risk controls, and permissionless partial liquidations.
 
-> **Status:** implemented research MVP. Foundry CI has passed for the core-market commit; the later testnet deployment scaffolding is awaiting its own CI run. No independent audit or on-chain deployment is claimed.
+> **Status:** implemented research MVP. Foundry CI passed for the core market and deployment script (run #12); a subsequent handler-driven invariant test is awaiting its CI run. No independent audit or on-chain deployment is claimed.
 
 ## Implemented scope
 
