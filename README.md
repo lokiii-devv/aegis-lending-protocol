@@ -45,9 +45,9 @@ forge test -vvv
 forge test --gas-report
 ```
 
-Tests cover borrowing at the LTV boundary, over-borrow rejection, repayment, unhealthy-withdrawal rejection, liquidation close-factor/bonus behavior, and fuzzed borrowing over bounded collateral amounts. A handler-driven invariant test also exercises sequences of supply, borrow, repay, and withdraw, and asserts debt remains within the liquidation-threshold value; its CI run is pending.
+Tests cover borrowing at the LTV boundary, over-borrow rejection, repayment, unhealthy-withdrawal rejection, liquidation close-factor/bonus behavior, and fuzzed borrowing over bounded collateral amounts. A handler-driven invariant test also exercises sequences of supply, borrow, repay, and withdraw, and asserts debt remains within the liquidation-threshold value.
 
-GitHub Actions [run #?](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878) passed formatting, compilation, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload. It reported **7 tests passed, 0 failed**, including an invariant with 256 runs and 128,000 handler calls (zero reverts). Slither reported three results, all Informational; details are in [the triage](audits/SLITHER_TRIAGE.md).
+GitHub Actions [run #22](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878) passed formatting, compilation, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload. It reported **7 tests passed, 0 failed**, including an invariant with 256 runs and 128,000 handler calls (zero reverts). Slither reported three results, all Informational; details are in [the triage](audits/SLITHER_TRIAGE.md).
 
 ## Security review
 
