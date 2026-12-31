@@ -47,7 +47,7 @@ forge test --gas-report
 
 Tests cover borrowing at the LTV boundary, over-borrow rejection, repayment, unhealthy-withdrawal rejection, liquidation close-factor/bonus behavior, and fuzzed borrowing over bounded collateral amounts. A handler-driven invariant test also exercises sequences of supply, borrow, repay, and withdraw, and asserts debt remains within the liquidation-threshold value; its CI run is pending.
 
-GitHub Actions runs formatting, compilation, unit/fuzz tests, and a gas report on pushes and pull requests. See the Actions tab for run-by-run results.
+GitHub Actions run [#18](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53024885457) passed formatting, compilation, unit/fuzz tests, and gas reporting. The run reported **7 tests passed, 0 failed**: six unit/fuzz tests plus a handler-driven invariant test (256 sequences, 128,000 calls, zero reverts).
 
 ## Security review
 
