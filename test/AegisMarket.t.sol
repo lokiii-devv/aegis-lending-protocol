@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
+import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {AegisMarket} from "../src/AegisMarket.sol";
 import {IPriceOracle} from "../src/interfaces/IPriceOracle.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
@@ -126,5 +127,82 @@ contract AegisMarketTest is Test {
         vm.stopPrank();
 
         assertLe(market.debt(borrower), maxDebt);
+    }
+}
+
+
+contract AegisHandler is Test {
+    MockDebt internal immutable token;
+    MockPriceOracle internal immutable oracle;
+    AegisMarket internal immutable market;
+    address internal constant USER = address(0xA11CE);
+
+    constructor(MockDebt token_, MockPriceOracle oracle_, AegisMarket market_) {
+        token = token_;
+        oracle = oracle_;
+        market = market_;
+    }
+
+    function supply(uint96 rawAmount) external {
+        uint256 amount = bound(uint256(rawAmount), 1e12, 10 ether);
+        vm.deal(USER, amount);
+        vm.prank(USER);
+        market.supplyCollateral{value: amount}();
+    }
+
+    function borrow(uint96 rawAmount) external {
+        uint256 collateralValue = market.collateral(USER) * oracle.price() / 1e18;
+        uint256 limit = collateralValue * market.loanToValueBps() / 10_000;
+        uint256 currentDebt = market.debt(USER);
+        if (limit <= currentDebt) return;
+
+        uint256 amount = bound(uint256(rawAmount), 1, limit - currentDebt);
+        vm.prank(USER);
+        try market.borrow(amount) {} catch {}
+    }
+
+    function repay(uint96 rawAmount) external {
+        uint256 outstanding = market.debt(USER);
+        if (outstanding == 0) return;
+        uint256 amount = bound(uint256(rawAmount), 1, outstanding);
+
+        vm.startPrank(USER);
+        token.mint(USER, amount);
+        token.approve(address(market), amount);
+        market.repay(amount);
+        vm.stopPrank();
+    }
+
+    function withdraw(uint96 rawAmount) external {
+        uint256 current = market.collateral(USER);
+        if (current == 0) return;
+        uint256 amount = bound(uint256(rawAmount), 1, current);
+
+        vm.prank(USER);
+        try market.withdrawCollateral(amount) {} catch {}
+    }
+}
+
+contract AegisInvariantTest is StdInvariant, Test {
+    MockDebt internal token;
+    MockPriceOracle internal oracle;
+    AegisMarket internal market;
+    AegisHandler internal handler;
+    address internal constant USER = address(0xA11CE);
+
+    function setUp() public {
+        token = new MockDebt();
+        oracle = new MockPriceOracle();
+        market = new AegisMarket(token, oracle, 7_500, 8_000, 500, 5_000);
+        token.mint(address(market), 10_000_000e18);
+
+        handler = new AegisHandler(token, oracle, market);
+        targetContract(address(handler));
+    }
+
+    function invariant_DebtNeverExceedsLiquidationThresholdValue() public view {
+        uint256 value = market.collateral(USER) * oracle.price() / 1e18;
+        uint256 maxDebt = value * market.liquidationThresholdBps() / 10_000;
+        assertLe(market.debt(USER), maxDebt);
     }
 }
