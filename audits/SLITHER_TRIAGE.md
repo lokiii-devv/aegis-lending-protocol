@@ -1,7 +1,7 @@
 # Slither Static-Analysis Triage — Aegis
 
 **Tool:** Slither, run from GitHub Actions  
-**Run:** [#27 — static-analysis pipeline](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026950155)(https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878)  
+**Run:** [#27 — static-analysis pipeline](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026950155)  
 **Artifact:** `slither-static-analysis` (JSON)  
 **Scope:** repository contracts and testnet sources, with dependencies excluded  
 **Status:** automated static scan; not an independent audit.
