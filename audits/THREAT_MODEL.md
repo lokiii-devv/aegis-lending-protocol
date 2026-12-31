@@ -1,0 +1,52 @@
+# Aegis Lending — Threat Model (MVP)
+
+**Status:** design-stage threat model; not an audit  
+**Scope:** one isolated market with native ETH collateral and one 18-decimal ERC20 debt asset.
+
+## Assets
+
+- ETH collateral held by the market.
+- Debt-token liquidity held by the market.
+- Correct borrower debt and collateral accounting.
+- Integrity of the configured price oracle.
+
+## Trust assumptions
+
+- The configured ERC20 is a standard, non-rebasing, non-fee-on-transfer 18-decimal token.
+- The oracle returns a correctly normalized debt-token-per-ETH price and enforces freshness/validity.
+- The market is deployed with sensible risk parameters.
+- The MVP has no privileged configuration function, pause guardian, or upgrade mechanism.
+
+## Main invariants
+
+1. Borrowed debt cannot exceed the configured LTV value of the borrower's collateral at the price used for the transaction.
+2. A withdrawal cannot leave a borrower above the liquidation threshold.
+3. Liquidation is only available for an unhealthy account.
+4. A liquidation repays no more than the close factor, outstanding debt, or debt value supported by seized collateral.
+5. External callbacks cannot re-enter state-changing market operations.
+6. Token-transfer failures revert accounting changes atomically.
+
+## Threats requiring validation
+
+| Threat | Mitigation in MVP | Residual work |
+|---|---|---|
+| Reentrancy via ETH receiver | OpenZeppelin ReentrancyGuard | Test callbacks through malicious receiver contracts |
+| Stale/invalid price | Delegated to configured IPriceOracle | Deploy and test exact adapter/feed configuration |
+| Fee-on-transfer / rebasing debt token | Explicit 18-decimal standard-token assumption | Reject or account for non-standard tokens |
+| Liquidation rounding | Ceiling collateral seizure, caps on repay | Property tests over rounding boundaries |
+| Oracle manipulation | None beyond adapter validity | Analyze feed market quality, heartbeat, sequencer and governance |
+| Bad initial parameters | Constructor validation | Economic calibration / risk review |
+| Market insolvency / liquidity shortage | Transfers revert when liquidity unavailable | Add utilization, reserves, bad-debt handling and market simulations |
+
+## Explicit non-goals
+
+This MVP has no interest accrual, supply-share accounting, rate model, reserve factor, liquidation auction, bad-debt socialization, governance, pause system, or multi-asset market factory. It is a learning prototype, not a deployable lending product.
+
+## Test plan
+
+- Boundary and revert tests for every risk parameter.
+- Fuzz loan-to-value and liquidation rounding.
+- Invariant tests for collateral/debt solvency and no debt creation on failed transfer.
+- Malicious ERC20 and ETH receiver tests.
+- Oracle stale, zero, negative, future timestamp, and decimal normalization tests.
+- Economic simulation under gap moves and absent liquidators.
