@@ -15,7 +15,7 @@ contract DeployAegisBaseSepolia is Script {
         returns (TestnetDebtToken token, TestnetPriceOracle oracle, AegisMarket market)
     {
         uint256 deployerKey = vm.envUint("PRIVATE_KEY");
-        uint256 deployer = vm.addr(deployerKey);
+        address deployer = vm.addr(deployerKey);
 
         vm.startBroadcast(deployerKey);
         token = new TestnetDebtToken();
