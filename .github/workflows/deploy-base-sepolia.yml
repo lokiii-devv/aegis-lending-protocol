@@ -1,6 +1,6 @@
 name: Deploy Aegis demo to Base Sepolia
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:
