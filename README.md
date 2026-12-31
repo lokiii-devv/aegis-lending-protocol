@@ -47,11 +47,12 @@ forge test --gas-report
 
 Tests cover borrowing at the LTV boundary, over-borrow rejection, repayment, unhealthy-withdrawal rejection, liquidation close-factor/bonus behavior, and fuzzed borrowing over bounded collateral amounts. A handler-driven invariant test also exercises sequences of supply, borrow, repay, and withdraw, and asserts debt remains within the liquidation-threshold value; its CI run is pending.
 
-GitHub Actions run [#18](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53024885457) passed formatting, compilation, unit/fuzz tests, and gas reporting. The run reported **7 tests passed, 0 failed**: six unit/fuzz tests plus a handler-driven invariant test (256 sequences, 128,000 calls, zero reverts).
+GitHub Actions [run #?](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878) passed formatting, compilation, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload. It reported **7 tests passed, 0 failed**, including an invariant with 256 runs and 128,000 handler calls (zero reverts). Slither reported three results, all Informational; details are in [the triage](audits/SLITHER_TRIAGE.md).
 
 ## Security review
 
 - [Preliminary internal security review](audits/PRELIMINARY_SECURITY_REVIEW.md)
+- [Slither static-analysis triage](audits/SLITHER_TRIAGE.md)
 - [Threat model](audits/THREAT_MODEL.md)
 - The review identifies oracle trust, bad-debt handling, token assumptions, and liquidation-rounding risks. It is not an independent audit.
 - Key remaining risks include oracle selection/quality, price gaps, liquidation liquidity, non-standard ERC20s, and the absence of a bad-debt mechanism.
