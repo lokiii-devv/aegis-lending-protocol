@@ -51,8 +51,9 @@ GitHub Actions runs formatting, compilation, unit/fuzz tests, and a gas report o
 
 ## Security review
 
+- [Preliminary internal security review](audits/PRELIMINARY_SECURITY_REVIEW.md)
 - [Threat model](audits/THREAT_MODEL.md)
-- The threat model describes assumptions and unresolved risk areas; it is not an independent audit.
+- The review identifies oracle trust, bad-debt handling, token assumptions, and liquidation-rounding risks. It is not an independent audit.
 - Key remaining risks include oracle selection/quality, price gaps, liquidation liquidity, non-standard ERC20s, and the absence of a bad-debt mechanism.
 
 ## Base Sepolia demo deployment
