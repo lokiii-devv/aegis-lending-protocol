@@ -58,15 +58,17 @@ The implementation is deliberately narrower than a production lending system. It
 - Borrow and withdrawal checks use configured LTV and liquidation-threshold ratios.
 - Liquidation is limited by outstanding debt, close factor, and collateral-supported repayment.
 
-## CI verification evidence
+## CI and static-analysis evidence
 
-GitHub Actions run **#12** for commit `99d6ee3b5cf59efcf29f20503ddc0d35c51afbe0` completed successfully on 2027-01-01. The workflow reported successful dependency installation, formatting, compilation with Solidity 0.8.26, unit/fuzz tests, and gas-report command. The Aegis test suite reported **6 passed, 0 failed**, including one fuzz test with 256 runs.
+GitHub Actions run **#?** for commit `70200acbed9cdaa51cd2075932febdfbda8dce17` completed successfully on 2027-01-01. Formatting, build, Solidity 0.8.26 compilation, unit/fuzz tests, the gas-report step, Slither, and JSON artifact upload all passed.
 
-Workflow: https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53023788850
+The tests reported **7 passed, 0 failed**: six unit/fuzz tests plus `invariant_DebtNeverExceedsLiquidationThresholdValue` with **256 invariant runs, 128,000 handler calls, and zero reverts**.
 
-A handler-driven invariant test covering sequences of collateral supply, borrowing, repayment, and withdrawal was added in commit `1c5ccae3eaa363eb9491d1f3612af6fc78124115`. Its CI run is queued at the time of this review; the 6-test result above does not include that later invariant test.
+Workflow: https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878
 
-This is reproducible CI evidence for the tested commit only. It is not evidence of an independent audit or production suitability.
+Slither completed and reported **three detector results**: two Informational `low-level-calls` notices for native ETH transfers in withdrawal/liquidation and one Informational dependency pragma-range notice. No High or Medium impact detector result was reported. The native calls occur after state updates and are behind ReentrancyGuard; see [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md).
+
+This is automated CI/static-analysis evidence for the recorded commit only. It is not an independent audit, formal verification, or production approval.
 
 ## Required before any production deployment
 
