@@ -2,7 +2,7 @@
 
 An isolated-market lending protocol research implementation for Solidity, focused on collateralized borrowing, oracle-aware risk controls, liquidation incentives, and keeper-driven risk operations.
 
-> **Status:** Initial scaffold. Not audited. Not deployed. Do not use with real assets.
+> **Portfolio positioning:** Security-focused DeFi lending protocol research. Independent audit and Base Sepolia deployment are planned milestones, not completed claims. No audit or live deployment is represented here.
 
 ## Design goals
 
@@ -69,7 +69,7 @@ Commands become executable as the corresponding contracts, tests, and configurat
 
 ## Verification and deployment
 
-No test coverage, gas figures, audit status, or deployment addresses are claimed at this stage. Future CI will run formatting, build, unit/fuzz/invariant tests, gas snapshots, and Slither. Testnet deployment details will be recorded only after a deployment is actually performed.
+**Current evidence:** this repository currently publishes the project specification, architecture, and Foundry configuration. Lending contracts, an automated test suite, an independent audit report, and deployment addresses have not yet been published. Planned verification includes formatting, builds, unit/fuzz/invariant tests, gas snapshots, and Slither. A Base Sepolia deployment will be claimed only when its transaction and explorer references are available.
 
 ## License
 
