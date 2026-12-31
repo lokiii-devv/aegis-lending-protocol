@@ -64,6 +64,8 @@ GitHub Actions run **#12** for commit `99d6ee3b5cf59efcf29f20503ddc0d35c51afbe0`
 
 Workflow: https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53023788850
 
+A handler-driven invariant test covering sequences of collateral supply, borrowing, repayment, and withdrawal was added in commit `1c5ccae3eaa363eb9491d1f3612af6fc78124115`. Its CI run is queued at the time of this review; the 6-test result above does not include that later invariant test.
+
 This is reproducible CI evidence for the tested commit only. It is not evidence of an independent audit or production suitability.
 
 ## Required before any production deployment
