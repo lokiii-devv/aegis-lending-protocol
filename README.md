@@ -2,7 +2,7 @@
 
 A Solidity lending-market MVP exploring collateralized borrowing, price-aware risk controls, and permissionless partial liquidations.
 
-> **Status:** implemented research MVP. Foundry CI passed for the core market and deployment script (run #12); a subsequent handler-driven invariant test is awaiting its CI run. No independent audit or on-chain deployment is claimed.
+> **Status:** implemented research MVP. GitHub Actions run [#22](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878) passed formatting, build, 7 unit/fuzz/invariant tests, gas reporting, and Slither artifact upload. No independent audit or on-chain deployment is claimed.
 
 ## Implemented scope
 
