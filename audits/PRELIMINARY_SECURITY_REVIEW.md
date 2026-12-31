@@ -60,7 +60,7 @@ The implementation is deliberately narrower than a production lending system. It
 
 ## CI and static-analysis evidence
 
-GitHub Actions run **#?** for commit `70200acbed9cdaa51cd2075932febdfbda8dce17` completed successfully on 2027-01-01. Formatting, build, Solidity 0.8.26 compilation, unit/fuzz tests, the gas-report step, Slither, and JSON artifact upload all passed.
+GitHub Actions run **#22** for commit `70200acbed9cdaa51cd2075932febdfbda8dce17` completed successfully on 2027-01-01. Formatting, build, Solidity 0.8.26 compilation, unit/fuzz tests, the gas-report step, Slither, and JSON artifact upload all passed.
 
 The tests reported **7 passed, 0 failed**: six unit/fuzz tests plus `invariant_DebtNeverExceedsLiquidationThresholdValue` with **256 invariant runs, 128,000 handler calls, and zero reverts**.
 
