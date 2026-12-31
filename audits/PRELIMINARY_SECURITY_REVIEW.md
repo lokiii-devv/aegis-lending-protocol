@@ -60,11 +60,11 @@ The implementation is deliberately narrower than a production lending system. It
 
 ## CI and static-analysis evidence
 
-GitHub Actions run **#22** for commit `70200acbed9cdaa51cd2075932febdfbda8dce17` completed successfully on 2027-01-01. Formatting, build, Solidity 0.8.26 compilation, unit/fuzz tests, the gas-report step, Slither, and JSON artifact upload all passed.
+GitHub Actions run **#27** for commit `6dde225ca4142ed69ecfa170ccb9160e22554c94` completed successfully on 2027-01-01. Formatting, build, Solidity 0.8.26 compilation, unit/fuzz tests, the gas-report step, Slither, and JSON artifact upload all passed.
 
 The tests reported **7 passed, 0 failed**: six unit/fuzz tests plus `invariant_DebtNeverExceedsLiquidationThresholdValue` with **256 invariant runs, 128,000 handler calls, and zero reverts**.
 
-Workflow: https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026272878
+Workflow: https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026950155
 
 Slither completed and reported **three detector results**: two Informational `low-level-calls` notices for native ETH transfers in withdrawal/liquidation and one Informational dependency pragma-range notice. No High or Medium impact detector result was reported. The native calls occur after state updates and are behind ReentrancyGuard; see [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md).
 
