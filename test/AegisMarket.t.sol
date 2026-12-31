@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {AegisMarket} from "../src/AegisMarket.sol";
+import {IPriceOracle} from "../src/interfaces/IPriceOracle.sol";
+
+contract MockDebt is IERC20Minimal {
+    string public constant name = "Mock USD";
+    string public constant symbol = "mUSD";
+    uint8 public constant decimals = 18;
+    uint256 public totalSupply;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    function mint(address to, uint256 amount) external {
+        balanceOf[to] += amount;
+        totalSupply += amount;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+
+    function approve(address spender, uint256 amount) external returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        if (allowed != type(uint256).max) allowance[from][msg.sender] = allowed - amount;
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        return true;
+    }
+}
+
+interface IERC20Minimal {
+    function decimals() external view returns (uint8);
+}
+
+contract MockPriceOracle is IPriceOracle {
+    uint256 public price = 2_000e18;
+
+    function setPrice(uint256 price_) external { price = price_; }
+    function getPrice() external view returns (uint256) { return price; }
+}
+
+contract AegisMarketTest is Test {
+    MockDebt internal token;
+    MockPriceOracle internal oracle;
+    AegisMarket internal market;
+    address internal borrower = address(0xB0B);
+    address internal liquidator = address(0x11A);
+
+    function setUp() public {
+        token = new MockDebt();
+        oracle = new MockPriceOracle();
+        market = new AegisMarket(token, oracle, 7_500, 8_000, 500, 5_000);
+        token.mint(address(market), 1_000_000e18);
+        token.mint(liquidator, 10_000e18);
+        vm.deal(borrower, 10 ether);
+        vm.deal(liquidator, 10 ether);
+        vm.prank(liquidator);
+        token.approve(address(market), type(uint256).max);
+    }
+
+    function _openPosition(uint256 debtAmount) internal {
+        vm.startPrank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        market.borrow(debtAmount);
+        vm.stopPrank();
+    }
+
+    function test_BorrowAtLtvLimit() public {
+        _openPosition(1_500e18);
+        assertEq(market.debt(borrower), 1_500e18);
+        assertTrue(market.isHealthy(borrower));
+    }
+
+    function test_RevertBorrowAboveLtv() public {
+        vm.startPrank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        vm.expectRevert(AegisMarket.InsufficientCollateral.selector);
+        market.borrow(1_500e18 + 1);
+        vm.stopPrank();
+    }
+
+    function test_RepayReducesDebt() public {
+        _openPosition(1_000e18);
+        vm.startPrank(borrower);
+        token.approve(address(market), type(uint256).max);
+        uint256 repaid = market.repay(400e18);
+        vm.stopPrank();
+        assertEq(repaid, 400e18);
+        assertEq(market.debt(borrower), 600e18);
+    }
+
+    function test_WithdrawCannotMakePositionUnhealthy() public {
+        _openPosition(1_000e18);
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarket.UnhealthyPosition.selector);
+        market.withdrawCollateral(0.5 ether);
+    }
+
+    function test_LiquidationRespectsCloseFactorAndBonus() public {
+        _openPosition(1_500e18);
+        oracle.setPrice(1_000e18);
+
+        vm.prank(liquidator);
+        (uint256 repaid, uint256 seized) = market.liquidate(borrower, 1_500e18);
+
+        assertEq(repaid, 750e18);
+        assertEq(seized, 0.7875 ether);
+        assertEq(market.debt(borrower), 750e18);
+        assertEq(market.collateral(borrower), 0.2125 ether);
+    }
+
+    function testFuzz_BorrowWithinLtv(uint96 collateralAmount) public {
+        uint256 amount = bound(uint256(collateralAmount), 0.01 ether, 10 ether);
+        uint256 maxDebt = (amount * 2_000e18 / 1e18) * 7_500 / 10_000;
+
+        vm.startPrank(borrower);
+        market.supplyCollateral{value: amount}();
+        market.borrow(maxDebt);
+        vm.stopPrank();
+
+        assertLe(market.debt(borrower), maxDebt);
+    }
+}
