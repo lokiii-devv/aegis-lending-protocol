@@ -13,6 +13,7 @@ A Solidity lending-market MVP exploring collateralized borrowing, price-aware ri
 - Configurable close factor and liquidation bonus, with collateral-value cap.
 - Reentrancy protection, SafeERC20 transfers, and full-precision Math.mulDiv calculations.
 - Oracle interface requiring an 18-decimal debt-token-per-ETH price.
+- Read-only Chainlink-compatible adapter with positive-answer, round-completeness, freshness, timestamp, decimal-normalization, and optional L2 sequencer-uptime/grace-period checks.
 
 The MVP intentionally has **no interest accrual, reserve accounting, bad-debt socialization, liquidation auction, governance, pause guardian, keeper, or multi-market factory**.
 
@@ -49,7 +50,7 @@ Tests cover borrowing at the LTV boundary, over-borrow rejection, repayment, unh
 
 GitHub Actions [run #27](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53026950155) passed formatting, compilation, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload. It reported **7 tests passed, 0 failed**, including an invariant with 256 runs and 128,000 handler calls (zero reverts). Slither reported three results, all Informational; details are in [the triage](audits/SLITHER_TRIAGE.md).
 
-## Security review
+## Oracle integration\n\n`src/oracles/ChainlinkPriceOracle.sol` implements a read-only Chainlink AggregatorV3 adapter. For L2 deployments, configure the chain's sequencer uptime feed and a non-zero recovery grace period; otherwise pass the zero address and zero grace period. Feed address, heartbeat, decimals, quote denomination, chain support, and risk parameters must be independently verified before use. Unit tests use mocks and do not prove a specific live feed is suitable.\n\n## Security review
 
 - [Preliminary internal security review](audits/PRELIMINARY_SECURITY_REVIEW.md)
 - [Slither static-analysis triage](audits/SLITHER_TRIAGE.md)
