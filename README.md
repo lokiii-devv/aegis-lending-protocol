@@ -2,7 +2,7 @@
 
 A Solidity lending-market MVP exploring collateralized borrowing, price-aware risk controls, and permissionless partial liquidations.
 
-> **Status:** research MVP. GitHub Actions [run #49](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53113838429) passed compilation, 16 unit/fuzz/invariant tests, gas reporting, Slither, and artifact upload. No independent audit or on-chain deployment is claimed.
+> **Status:** research MVP. GitHub Actions [run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) passed compilation, 18 unit/fuzz/invariant tests, gas reporting, Slither, and artifact upload. No independent audit or on-chain deployment is claimed.
 
 ## Implemented scope
 
@@ -48,12 +48,12 @@ forge test -vvv
 forge test --gas-report
 ```
 
-The latest passing run reported **16 tests passed, 0 failed**:
-- 8 Chainlink adapter tests, including stale/future/incomplete rounds and sequencer down/grace-period behavior.
+The latest passing run reported **18 tests passed, 0 failed**:
+- 10 Chainlink adapter tests, including stale/future/incomplete rounds and sequencer down/grace-period behavior.
 - 7 market tests, including LTV boundaries, repayment, withdrawal health, liquidation bonus/close factor, fuzzed borrowing, and a collateral-rounding boundary regression.
 - 1 handler-driven invariant with 256 runs and 128,000 handler calls, with zero reverts.
 
-[Latest passing CI run #49](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53113838429) also completed gas reporting and Slither, and uploaded the JSON artifact. The CI performs a non-mutating whitespace/patch check; it does not claim a strict formatter gate.
+[Latest passing CI run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) also completed gas reporting and Slither, and uploaded the JSON artifact. The CI performs a non-mutating whitespace/patch check; it does not claim a strict formatter gate.
 
 ## Oracle integration
 
