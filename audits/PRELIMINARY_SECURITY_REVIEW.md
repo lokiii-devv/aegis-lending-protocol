@@ -50,7 +50,7 @@ The implementation is deliberately narrower than a production lending system. It
 - **Root cause:** rounding up during both debt-to-collateral conversion and bonus application could make the final seizure one wei greater than the borrower's remaining collateral at an exact collateral-cap boundary.
 - **Impact:** the liquidation could revert instead of completing at that boundary.
 - **Fix:** collateral conversion and bonus application now round down. This avoids over-seizure and can leave a one-wei remainder.
-- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. The updated contract and test passed CI run #49.
+- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. The updated contract and test passed CI run #57.
 - **Status:** fixed in the reviewed code; broader property testing remains recommended.
 
 ## Positive observations
@@ -64,11 +64,11 @@ The implementation is deliberately narrower than a production lending system. It
 
 ## CI and static-analysis evidence
 
-GitHub Actions [run #49](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53113838429) completed successfully on 2027-01-01 for commit `7b5ea719120b56e822cdef3666ca100f3b358547`. Solidity 0.8.26 compilation, build, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload passed.
+GitHub Actions [run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) completed successfully on 2027-01-01 for commit `24ec46375a74be361ba655a72b057fd87a39403a`. Solidity 0.8.26 compilation, build, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload passed.
 
-The tests reported **16 passed, 0 failed**: eight Chainlink adapter tests, seven market tests, and one handler-driven invariant with **256 invariant runs, 128,000 handler calls, and zero reverts**.
+The tests reported **18 passed, 0 failed**: ten Chainlink adapter tests, seven market tests, and one handler-driven invariant with **256 invariant runs, 128,000 handler calls, and zero reverts**.
 
-Slither analyzed 18 contracts and reported six results. The triage records the timestamp checks as expected for oracle freshness and sequencer grace-period validation, low-level ETH payout calls as intentional and state-guarded, the OpenZeppelin pragma range difference, and the sequencer round metadata handling. See [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md) for the exact detector-level triage.
+Slither analyzed 18 contracts and reported five result entries across three detector categories: timestamp comparisons for oracle freshness and sequencer grace-period validation, upstream dependency pragma ranges, and low-level ETH payout calls. No High or Medium impact detector result was reported. See [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md) for the exact detector-level triage.
 
 This is automated CI/static-analysis evidence for the recorded commit only. It is not an independent audit, formal verification, or production approval.
 
