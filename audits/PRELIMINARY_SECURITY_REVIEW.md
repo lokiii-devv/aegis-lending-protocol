@@ -50,7 +50,7 @@ The implementation is deliberately narrower than a production lending system. It
 - **Root cause:** rounding up during both debt-to-collateral conversion and bonus application could make the final seizure one wei greater than the borrower's remaining collateral at an exact collateral-cap boundary.
 - **Impact:** the liquidation could revert instead of completing at that boundary.
 - **Fix:** collateral conversion and bonus application now round down. This avoids over-seizure and can leave a one-wei remainder.
-- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. The updated contract and test passed CI run #57.
+- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. The updated contract and test passed CI run #64.
 - **Status:** fixed in the reviewed code; broader property testing remains recommended.
 
 ## Positive observations
@@ -64,7 +64,7 @@ The implementation is deliberately narrower than a production lending system. It
 
 ## CI and static-analysis evidence
 
-GitHub Actions [run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) completed successfully on 2027-01-01 for commit `24ec46375a74be361ba655a72b057fd87a39403a`. Solidity 0.8.26 compilation, build, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload passed.
+GitHub Actions [run #64](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114377328) completed successfully on 2027-01-01 for commit `24ec46375a74be361ba655a72b057fd87a39403a`. Solidity 0.8.26 compilation, build, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload passed.
 
 The tests reported **18 passed, 0 failed**: ten Chainlink adapter tests, seven market tests, and one handler-driven invariant with **256 invariant runs, 128,000 handler calls, and zero reverts**.
 
