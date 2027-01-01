@@ -104,6 +104,32 @@ contract AegisMarketTest is Test {
         market.withdrawCollateral(0.5 ether);
     }
 
+    function test_DebtFreeWithdrawalDoesNotDependOnOracleAvailability() public {
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+
+        // A zero answer makes the oracle unusable for risk decisions.
+        oracle.setPrice(0);
+
+        vm.prank(borrower);
+        market.withdrawCollateral(1 ether);
+
+        assertEq(market.collateral(borrower), 0);
+        assertEq(borrower.balance, 10 ether);
+    }
+
+    function test_DebtBearingWithdrawalStillRequiresAValidOracle() public {
+        _openPosition(1_000e18);
+        oracle.setPrice(0);
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarket.InvalidPrice.selector);
+        market.withdrawCollateral(0.1 ether);
+
+        assertEq(market.collateral(borrower), 1 ether);
+        assertEq(market.debt(borrower), 1_000e18);
+    }
+
     function test_LiquidationRespectsCloseFactorAndBonus() public {
         _openPosition(1_500e18);
         oracle.setPrice(1_000e18);
