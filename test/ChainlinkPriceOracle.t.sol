@@ -98,6 +98,7 @@ contract ChainlinkPriceOracleTest is Test {
 
     function test_AllowsPriceAfterSequencerGracePeriod() public {
         vm.warp(2 days);
+        feed.setRound(2_000e8, block.timestamp, block.timestamp, 2, 2);
         sequencer = new MockAggregator(0);
         sequencer.setRound(0, block.timestamp - 2 hours, block.timestamp, 2, 2);
         ChainlinkPriceOracle guarded =
