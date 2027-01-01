@@ -81,6 +81,31 @@ contract RejectingEthReceiver {
     }
 }
 
+contract ReenteringEthReceiver {
+    AegisMarket public immutable market;
+    bool public reentryAttempted;
+    bool public reentrySucceeded;
+
+    constructor(AegisMarket market_) {
+        market = market_;
+    }
+
+    function supply() external payable {
+        market.supplyCollateral{value: msg.value}();
+    }
+
+    function withdraw(uint256 amount) external {
+        market.withdrawCollateral(amount);
+    }
+
+    receive() external payable {
+        reentryAttempted = true;
+        try market.withdrawCollateral(msg.value) {
+            reentrySucceeded = true;
+        } catch {}
+    }
+}
+
 contract AegisMarketTest is Test {
     MockDebt internal token;
     MockPriceOracle internal oracle;
@@ -185,6 +210,36 @@ contract AegisMarketTest is Test {
         receiver.withdraw(0.4 ether);
 
         assertEq(market.collateral(address(receiver)), 1 ether);
+    }
+
+    function test_ReentrantETHReceiverCannotWithdrawTwice() public {
+        ReenteringEthReceiver receiver = new ReenteringEthReceiver(market);
+        vm.deal(address(receiver), 1 ether);
+        receiver.supply{value: 1 ether}();
+
+        receiver.withdraw(0.4 ether);
+
+        assertTrue(receiver.reentryAttempted());
+        assertFalse(receiver.reentrySucceeded());
+        assertEq(market.collateral(address(receiver)), 0.6 ether);
+        assertEq(address(receiver).balance, 0.4 ether);
+    }
+
+    function test_FeeOnTransferRepaymentRevertsAndRollsBackDebt() public {
+        _openPosition(100e18);
+        vm.prank(borrower);
+        token.approve(address(market), type(uint256).max);
+        token.setFeeOnTransfer(true);
+
+        uint256 marketBalanceBefore = token.balanceOf(address(market));
+        uint256 borrowerBalanceBefore = token.balanceOf(borrower);
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarket.UnsupportedTokenBehavior.selector);
+        market.repay(50e18);
+
+        assertEq(market.debt(borrower), 100e18);
+        assertEq(token.balanceOf(address(market)), marketBalanceBefore);
+        assertEq(token.balanceOf(borrower), borrowerBalanceBefore);
     }
 
     function test_LiquidationRespectsCloseFactorAndBonus() public {
