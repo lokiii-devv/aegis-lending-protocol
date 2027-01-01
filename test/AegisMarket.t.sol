@@ -117,6 +117,28 @@ contract AegisMarketTest is Test {
         assertEq(market.collateral(borrower), 0.2125 ether);
     }
 
+
+    function test_LiquidationRoundingNeverSeizesMoreThanCollateral() public {
+        AegisMarket fullCloseMarket = new AegisMarket(token, oracle, 7_500, 8_000, 500, 10_000);
+        token.mint(address(fullCloseMarket), 1_000_000e18);
+
+        vm.prank(borrower);
+        fullCloseMarket.supplyCollateral{value: 1 ether}();
+        vm.prank(borrower);
+        fullCloseMarket.borrow(1_500e18);
+
+        oracle.setPrice(1_000e18);
+        vm.prank(liquidator);
+        token.approve(address(fullCloseMarket), type(uint256).max);
+
+        vm.prank(liquidator);
+        (, uint256 seized) = fullCloseMarket.liquidate(borrower, 1_500e18);
+
+        assertLe(seized, 1 ether);
+        assertEq(seized, 0.999999999999999999 ether);
+        assertEq(fullCloseMarket.collateral(borrower), 1);
+    }
+
     function testFuzz_BorrowWithinLtv(uint96 collateralAmount) public {
         uint256 amount = bound(uint256(collateralAmount), 0.01 ether, 10 ether);
         uint256 maxDebt = (amount * 2_000e18 / 1e18) * 7_500 / 10_000;
