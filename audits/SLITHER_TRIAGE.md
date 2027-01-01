@@ -35,3 +35,8 @@ See [PRELIMINARY_SECURITY_REVIEW.md](PRELIMINARY_SECURITY_REVIEW.md), [THREAT_MO
 python -m pip install --upgrade slither-analyzer
 slither . --exclude-dependencies --fail-none --json slither-report.json
 ```
+
+
+## Follow-up triage — exact-transfer balance checks
+
+The current CI severity gate allowlists Slither's `reentrancy-balance` reports only when the finding is in `AegisMarket._safeTransferExact` or `AegisMarket._safeTransferFromExact`. These helpers are reached from the public `borrow`, `repay`, and `liquidate` entrypoints, each protected by the contract's shared OpenZeppelin `nonReentrant` guard. The allowlist is intentionally narrow and does not suppress other reentrancy findings. If a future call path reaches either helper without the guard, this triage must be revisited.

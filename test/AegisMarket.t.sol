@@ -42,9 +42,14 @@ contract MockDebt is IERC20Metadata {
 
 contract MockPriceOracle is IPriceOracle {
     uint256 public price = 2_000e18;
+    bool public shouldRevert;
 
     function setPrice(uint256 price_) external { price = price_; }
-    function getPrice() external view returns (uint256) { return price; }
+    function setShouldRevert(bool value) external { shouldRevert = value; }
+    function getPrice() external view returns (uint256) {
+        require(!shouldRevert, "oracle unavailable");
+        return price;
+    }
 }
 
 contract AegisMarketTest is Test {
@@ -104,36 +109,51 @@ contract AegisMarketTest is Test {
         market.withdrawCollateral(0.5 ether);
     }
 
+    function test_DebtFreeWithdrawalSucceedsWhenOracleUnavailable() public {
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        oracle.setShouldRevert(true);
+
+        uint256 balanceBefore = borrower.balance;
+        vm.prank(borrower);
+        market.withdrawCollateral(0.4 ether);
+
+        assertEq(borrower.balance, balanceBefore + 0.4 ether);
+        assertEq(market.collateral(borrower), 0.6 ether);
+    }
+
+    function test_DebtPositionWithdrawalStillRequiresOracle() public {
+        _openPosition(1_000e18);
+        oracle.setShouldRevert(true);
+
+        vm.prank(borrower);
+        vm.expectRevert(bytes("oracle unavailable"));
+        market.withdrawCollateral(0.01 ether);
+    }
+
     function test_LiquidationRespectsCloseFactorAndBonus() public {
         _openPosition(1_500e18);
         oracle.setPrice(1_000e18);
-
         vm.prank(liquidator);
         (uint256 repaid, uint256 seized) = market.liquidate(borrower, 1_500e18);
-
         assertEq(repaid, 750e18);
         assertEq(seized, 0.7875 ether);
         assertEq(market.debt(borrower), 750e18);
         assertEq(market.collateral(borrower), 0.2125 ether);
     }
 
-
     function test_LiquidationRoundingNeverSeizesMoreThanCollateral() public {
         AegisMarket fullCloseMarket = new AegisMarket(token, oracle, 7_500, 8_000, 500, 10_000);
         token.mint(address(fullCloseMarket), 1_000_000e18);
-
         vm.prank(borrower);
         fullCloseMarket.supplyCollateral{value: 1 ether}();
         vm.prank(borrower);
         fullCloseMarket.borrow(1_500e18);
-
         oracle.setPrice(1_000e18);
         vm.prank(liquidator);
         token.approve(address(fullCloseMarket), type(uint256).max);
-
         vm.prank(liquidator);
         (, uint256 seized) = fullCloseMarket.liquidate(borrower, 1_500e18);
-
         assertLe(seized, 1 ether);
         assertEq(seized, 0.999999999999999999 ether);
         assertEq(fullCloseMarket.collateral(borrower), 1);
@@ -142,16 +162,13 @@ contract AegisMarketTest is Test {
     function testFuzz_BorrowWithinLtv(uint96 collateralAmount) public {
         uint256 amount = bound(uint256(collateralAmount), 0.01 ether, 10 ether);
         uint256 maxDebt = (amount * 2_000e18 / 1e18) * 7_500 / 10_000;
-
         vm.startPrank(borrower);
         market.supplyCollateral{value: amount}();
         market.borrow(maxDebt);
         vm.stopPrank();
-
         assertLe(market.debt(borrower), maxDebt);
     }
 }
-
 
 contract AegisHandler is Test {
     MockDebt internal immutable token;
@@ -177,7 +194,6 @@ contract AegisHandler is Test {
         uint256 limit = collateralValue * market.loanToValueBps() / 10_000;
         uint256 currentDebt = market.debt(USER);
         if (limit <= currentDebt) return;
-
         uint256 amount = bound(uint256(rawAmount), 1, limit - currentDebt);
         vm.prank(USER);
         try market.borrow(amount) {} catch {}
@@ -187,7 +203,6 @@ contract AegisHandler is Test {
         uint256 outstanding = market.debt(USER);
         if (outstanding == 0) return;
         uint256 amount = bound(uint256(rawAmount), 1, outstanding);
-
         vm.startPrank(USER);
         token.mint(USER, amount);
         token.approve(address(market), amount);
@@ -199,7 +214,6 @@ contract AegisHandler is Test {
         uint256 current = market.collateral(USER);
         if (current == 0) return;
         uint256 amount = bound(uint256(rawAmount), 1, current);
-
         vm.prank(USER);
         try market.withdrawCollateral(amount) {} catch {}
     }
@@ -217,7 +231,6 @@ contract AegisInvariantTest is StdInvariant, Test {
         oracle = new MockPriceOracle();
         market = new AegisMarket(token, oracle, 7_500, 8_000, 500, 5_000);
         token.mint(address(market), 10_000_000e18);
-
         handler = new AegisHandler(token, oracle, market);
         targetContract(address(handler));
     }
