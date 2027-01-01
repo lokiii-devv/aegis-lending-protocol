@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Script} from "forge-std/Script.sol";
-import {AegisMarket} from "../src/AegisMarket.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {IPriceOracle} from "../src/interfaces/IPriceOracle.sol";
+import { Script } from "forge-std/Script.sol";
+import { AegisMarket } from "../src/AegisMarket.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { IPriceOracle } from "../src/interfaces/IPriceOracle.sol";
 
 /// @notice Deploys one configured ETH-collateral / ERC20-debt market.
 contract DeployAegis is Script {
