@@ -64,7 +64,6 @@ contract AegisMarket is ReentrancyGuard {
                 || closeFactorBps_ == 0 || closeFactorBps_ > BPS
         ) revert InvalidConfiguration();
 
-        // This MVP deliberately assumes an 18-decimal debt asset.
         if (IERC20Metadata(address(debtToken_)).decimals() != 18) revert InvalidConfiguration();
 
         debtToken = debtToken_;
@@ -86,8 +85,12 @@ contract AegisMarket is ReentrancyGuard {
         uint256 current = collateral[msg.sender];
         if (amount > current) revert InsufficientCollateral();
 
+        // Debt-free users do not depend on oracle availability to recover their own collateral.
+        // Positions with debt still require a valid price and must remain healthy after withdrawal.
         collateral[msg.sender] = current - amount;
-        if (!_isHealthy(msg.sender, _readPrice())) revert UnhealthyPosition();
+        if (debt[msg.sender] != 0 && !_isHealthy(msg.sender, _readPrice())) {
+            revert UnhealthyPosition();
+        }
 
         (bool ok,) = msg.sender.call{value: amount}("");
         if (!ok) revert NativeTransferFailed();
@@ -144,11 +147,8 @@ contract AegisMarket is ReentrancyGuard {
         if (repaid > collateralRepayLimit) repaid = collateralRepayLimit;
         if (repaid == 0) revert InsufficientCollateralForLiquidation();
 
-        // Round collateral seizure down: rounding up twice can exceed the borrower's balance by 1 wei.
         uint256 baseCollateral = Math.mulDiv(repaid, WAD, price);
-        seized = Math.mulDiv(
-            baseCollateral, BPS + liquidationBonusBps, BPS
-        );
+        seized = Math.mulDiv(baseCollateral, BPS + liquidationBonusBps, BPS);
         if (seized > collateral[borrower]) revert InsufficientCollateralForLiquidation();
 
         debt[borrower] = outstanding - repaid;
@@ -162,6 +162,7 @@ contract AegisMarket is ReentrancyGuard {
     }
 
     function isHealthy(address account) external view returns (bool) {
+        if (debt[account] == 0) return true;
         return _isHealthy(account, _readPrice());
     }
 
@@ -172,7 +173,7 @@ contract AegisMarket is ReentrancyGuard {
     {
         collateralAmount = collateral[account];
         debtAmount = debt[account];
-        collateralValue = Math.mulDiv(collateralAmount, _readPrice(), WAD);
+        if (debtAmount != 0) collateralValue = Math.mulDiv(collateralAmount, _readPrice(), WAD);
     }
 
     function _isHealthy(address account, uint256 price) internal view returns (bool) {
@@ -186,9 +187,7 @@ contract AegisMarket is ReentrancyGuard {
     function _safeTransferExact(address recipient, uint256 amount) internal {
         uint256 marketBefore = debtToken.balanceOf(address(this));
         uint256 recipientBefore = debtToken.balanceOf(recipient);
-
         debtToken.safeTransfer(recipient, amount);
-
         uint256 marketAfter = debtToken.balanceOf(address(this));
         uint256 recipientAfter = debtToken.balanceOf(recipient);
         if (
@@ -197,13 +196,10 @@ contract AegisMarket is ReentrancyGuard {
         ) revert UnsupportedTokenBehavior();
     }
 
-    /// @dev Reject fee-on-transfer, rebasing, or otherwise non-exact debt-token transfers.
     function _safeTransferFromExact(address payer, uint256 amount) internal {
         uint256 marketBefore = debtToken.balanceOf(address(this));
         uint256 payerBefore = debtToken.balanceOf(payer);
-
         debtToken.safeTransferFrom(payer, address(this), amount);
-
         uint256 marketAfter = debtToken.balanceOf(address(this));
         uint256 payerAfter = debtToken.balanceOf(payer);
         if (
