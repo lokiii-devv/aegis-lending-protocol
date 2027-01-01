@@ -10,10 +10,14 @@ import {TestnetPriceOracle} from "../src/testnet/TestnetPriceOracle.sol";
 /// @notice Deploys a complete DEMO environment to Base Sepolia.
 /// @dev The included mock oracle is owner-updatable and is not suitable for production.
 contract DeployAegisBaseSepolia is Script {
+    error UnsupportedChain(uint256 actualChainId);
+
     function run()
         external
         returns (TestnetDebtToken token, TestnetPriceOracle oracle, AegisMarket market)
     {
+        if (block.chainid != 84532) revert UnsupportedChain(block.chainid);
+
         uint256 deployerKey = vm.envUint("PRIVATE_KEY");
         address deployer = vm.addr(deployerKey);
 
