@@ -58,6 +58,10 @@ forge test --gas-report
 
 The debt token must be a reviewed, standard, exact-transfer, 18-decimal ERC20. The market does not support fee-on-transfer, rebasing, callback-heavy, or malicious token semantics.
 
+## V2 accounting research model
+
+A separate deterministic model for a proposed kinked utilization rate curve, reserve accrual, and reserve-first bad-debt waterfall is available at [scripts/aegis_v2_economic_model.py](scripts/aegis_v2_economic_model.py), with design constraints in [docs/V2_ACCOUNTING_DESIGN.md](docs/V2_ACCOUNTING_DESIGN.md). This is research scaffolding only; it does not add these features to AegisMarket or make the MVP production-ready.
+
 ## Security and release documentation
 
 - [Preliminary internal security review](audits/PRELIMINARY_SECURITY_REVIEW.md)
