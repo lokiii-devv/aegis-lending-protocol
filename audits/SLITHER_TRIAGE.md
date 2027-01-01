@@ -11,6 +11,7 @@
 The latest verified scan analyzed 18 contracts with 102 detectors and reported nine result entries across four detector categories.
 
 | Detector | Triage |
+|---|---|
 | `reentrancy-balance` — exact-transfer helper balance snapshots | The two exact-transfer helpers perform ERC20 external calls between before/after balance reads. They are only reached through `nonReentrant` borrow, repay, and liquidate entrypoints. The CI allowlist is limited to these two helper locations; any new unguarded call path requires re-triage. |
 |---|---|
 | `timestamp` — price freshness and sequencer grace-period comparisons | Expected use: block time is required to reject future-dated/stale feed rounds and enforce sequencer recovery grace period. It is not used for randomness or reward scheduling. |
