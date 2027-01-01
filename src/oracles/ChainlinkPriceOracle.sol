@@ -76,7 +76,10 @@ contract ChainlinkPriceOracle is IPriceOracle {
 
         (, int256 status, uint256 startedAt,,) = sequencerUptimeFeed.latestRoundData();
         if (status != 0) revert SequencerDown();
-        if (startedAt == 0 || block.timestamp - startedAt <= sequencerGracePeriod) {
+        if (
+            startedAt == 0 || startedAt > block.timestamp
+                || block.timestamp - startedAt <= sequencerGracePeriod
+        ) {
             revert SequencerGracePeriod();
         }
     }
