@@ -1,16 +1,18 @@
 # Slither Static-Analysis Triage — Aegis
 
 **Tool:** Slither 0.11.6 via GitHub Actions  
-**Run:** [#64 — static-analysis pipeline](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114377328)  
+**Run:** [#53148806860 — main-branch static-analysis pipeline](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148806860)  
 **Artifact:** `slither-static-analysis` (JSON)  
 **Scope:** repository contracts, dependencies excluded  
 **Status:** automated static scan and internal triage; not an independent audit.
 
 ## Scan summary
 
-The latest scan analyzed 18 contracts and reported five result entries across three detector categories.
+The latest verified scan analyzed 18 contracts with 102 detectors and reported nine result entries across four detector categories.
 
 | Detector | Triage |
+|---|---|
+| `reentrancy-balance` — exact-transfer helper balance snapshots | The two exact-transfer helpers perform ERC20 external calls between before/after balance reads. They are only reached through `nonReentrant` borrow, repay, and liquidate entrypoints. The CI allowlist is limited to these two helper locations; any new unguarded call path requires re-triage. |
 |---|---|
 | `timestamp` — price freshness and sequencer grace-period comparisons | Expected use: block time is required to reject future-dated/stale feed rounds and enforce sequencer recovery grace period. It is not used for randomness or reward scheduling. |
 | `pragma` — OpenZeppelin `^0.8.20` versus project `0.8.26` | Dependency pragma range differs from the pinned project compiler. CI compiles with Solidity 0.8.26. |
@@ -18,13 +20,13 @@ The latest scan analyzed 18 contracts and reported five result entries across th
 
 The previous `unused-return` result on sequencer round metadata is no longer present in run #57: the adapter now validates round ID, answered-in-round, update timestamp, and future timestamp before checking sequencer status.
 
-The scan reported no High or Medium impact detector result. This does not establish absence of vulnerabilities. Slither does not validate feed suitability, liquidation economics, bad-debt behavior, or deployment configuration.
+The repository's Slither severity gate passed with no untriaged High/Medium finding after the narrow helper-specific allowlist. This does not establish absence of vulnerabilities. Slither does not validate feed suitability, liquidation economics, bad-debt behavior, or deployment configuration.
 
 ## Manual checks still required
 
 - Validate the exact production feed identity, denomination, heartbeat, and chain-specific sequencer feed.
 - Model bad debt and liquidation failure under price gaps and missing liquidity.
-- Extend adversarial-token, malicious-recipient, and liquidation property tests.
+- Extend adversarial token and receiver coverage beyond the current fee-on-transfer and ETH payout/reentrancy regressions; expand liquidation property tests.
 - Review all post-scan changes before release.
 
 See [PRELIMINARY_SECURITY_REVIEW.md](PRELIMINARY_SECURITY_REVIEW.md), [THREAT_MODEL.md](THREAT_MODEL.md), and [EXTERNAL_REVIEW_SCOPE.md](EXTERNAL_REVIEW_SCOPE.md).

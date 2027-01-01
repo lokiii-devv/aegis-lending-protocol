@@ -38,10 +38,11 @@ The implementation is deliberately narrower than a production lending system. It
 
 - **Severity:** Medium integration risk.
 - **Location:** constructor and ERC20 transfer paths.
-- **Observation:** constructor enforces 18 decimals, but the market does not support fee-on-transfer, rebasing, callback-heavy, or malicious ERC20 semantics.
-- **Impact:** actual token balances may diverge from internal debt accounting or unexpected token behavior may disrupt market operations.
-- **Mitigation:** only permit a reviewed standard ERC20; for an extensible production system, define an asset allowlist and token-behavior policy, and test adversarial token mocks.
-- **Status:** explicit MVP assumption.
+- **Observation:** constructor enforces 18 decimals. The market deliberately supports exact-transfer tokens only.
+- **Controls:** _safeTransferExact and _safeTransferFromExact compare both market and counterparty balance deltas and revert with UnsupportedTokenBehavior when the transfer is not exact.
+- **Regression evidence:** test_FeeOnTransferDebtTokenBorrowRevertsAndRollsBack and test_FeeOnTransferRepaymentRevertsAndRollsBackDebt verify rejection and atomic rollback.
+- **Residual risk:** rebasing, callback-heavy, malicious balanceOf, or other unusual ERC20 behavior is not generally supported or proven safe.
+- **Status:** fee-on-transfer handling is fail-closed for tested paths; use only a reviewed standard token and retain the explicit MVP token assumption.
 
 ### AEGIS-004 — Double-ceiling liquidation rounding could exceed collateral by one wei
 
@@ -50,7 +51,7 @@ The implementation is deliberately narrower than a production lending system. It
 - **Root cause:** rounding up during both debt-to-collateral conversion and bonus application could make the final seizure one wei greater than the borrower's remaining collateral at an exact collateral-cap boundary.
 - **Impact:** the liquidation could revert instead of completing at that boundary.
 - **Fix:** collateral conversion and bonus application now round down. This avoids over-seizure and can leave a one-wei remainder.
-- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. The updated contract and test passed CI run #64.
+- **Regression evidence:** `test_LiquidationRoundingNeverSeizesMoreThanCollateral` verifies the edge case. It remains covered by the current 27-test suite.
 - **Status:** fixed in the reviewed code; broader property testing remains recommended.
 
 ## Positive observations
@@ -61,21 +62,26 @@ The implementation is deliberately narrower than a production lending system. It
 - Borrow and withdrawal checks use configured LTV and liquidation-threshold ratios.
 - Liquidation is limited by outstanding debt, close factor, and collateral-supported repayment.
 - The Chainlink adapter rejects stale/future/incomplete price rounds and supports optional sequencer outage protection.
+- A reentrant ETH receiver test confirms a nested withdrawal is blocked by ReentrancyGuard.
+- A rejecting ETH receiver test confirms a failed payout reverts collateral-accounting changes atomically.
+- Fee-on-transfer borrow and repayment attempts are rejected with state and token balances rolled back.
 
 ## CI and static-analysis evidence
 
-GitHub Actions [run #64](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114377328) completed successfully on 2027-01-01 for commit `24ec46375a74be361ba655a72b057fd87a39403a`. Solidity 0.8.26 compilation, build, unit/fuzz/invariant tests, gas reporting, Slither, and JSON artifact upload passed.
+GitHub Actions [run #53148806860](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148806860) completed successfully on the merged main-branch commit. Solidity 0.8.26 build, Foundry tests, gas reporting, Slither, the severity gate, and JSON artifact upload passed.
 
-The tests reported **18 passed, 0 failed**: ten Chainlink adapter tests, seven market tests, and one handler-driven invariant with **256 invariant runs, 128,000 handler calls, and zero reverts**.
+The suite reported **27 passed, 0 failed** across four suites: three token-behavior tests, ten Chainlink adapter tests, thirteen market tests, and one handler-driven invariant. The invariant completed **256 runs and 128,000 handler calls with zero reverts**. The market suite includes fee-on-transfer borrow/repay rejection, failed ETH payout rollback, and blocked nested withdrawal from a reentrant receiver.
 
-Slither analyzed 18 contracts and reported five result entries across three detector categories: timestamp comparisons for oracle freshness and sequencer grace-period validation, upstream dependency pragma ranges, and low-level ETH payout calls. No High or Medium impact detector result was reported. See [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md) for the exact detector-level triage.
+Slither analyzed 18 contracts with 102 detectors and reported nine result entries across four detector categories. The narrow `reentrancy-balance` results concern pre/post balance snapshots in the two exact-transfer helpers; those helpers are only called by `nonReentrant` borrow/repay/liquidate entrypoints, and the severity gate's allowlist is limited to those helpers. Other reports concern expected timestamp comparisons, upstream pragma ranges, and native ETH payout calls. The severity gate passed. See [SLITHER_TRIAGE.md](SLITHER_TRIAGE.md) for exact detector triage.
+
+This is automated CI/static-analysis evidence for the recorded commit only. It is not an independent audit, formal verification, or production approval.
 
 This is automated CI/static-analysis evidence for the recorded commit only. It is not an independent audit, formal verification, or production approval.
 
 ## Required before any production deployment
 
 1. Validate the exact production feed addresses, denomination, heartbeat, and L2 sequencer configuration.
-2. Add adversarial-token, malicious-recipient, and broader liquidation property/invariant tests.
+2. Extend adversarial token and receiver coverage beyond the current fee-on-transfer and ETH callback regression cases; expand liquidation property/invariant tests.
 3. Design supplier accounting, interest, reserves, bad debt, pause/recovery, governance, and liquidation economics.
 4. Run Slither and a broader test suite; triage all findings.
 5. Obtain an independent external audit of the exact release commit and publish the signed report.
