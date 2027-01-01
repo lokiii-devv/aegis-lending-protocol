@@ -203,7 +203,6 @@ contract AegisMarketTest is Test {
 
     function test_RejectingETHReceiverCannotLoseCollateralAccounting() public {
         RejectingEthReceiver receiver = new RejectingEthReceiver(market);
-        vm.deal(address(receiver), 1 ether);
         receiver.supply{value: 1 ether}();
 
         vm.expectRevert(AegisMarket.NativeTransferFailed.selector);
@@ -214,7 +213,6 @@ contract AegisMarketTest is Test {
 
     function test_ReentrantETHReceiverCannotWithdrawTwice() public {
         ReenteringEthReceiver receiver = new ReenteringEthReceiver(market);
-        vm.deal(address(receiver), 1 ether);
         receiver.supply{value: 1 ether}();
 
         receiver.withdraw(0.4 ether);
