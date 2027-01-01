@@ -1,22 +1,24 @@
 # Aegis Lending Protocol
 
-A Solidity lending-market MVP exploring collateralized borrowing, price-aware risk controls, and permissionless partial liquidations.
+A Solidity lending-market MVP exploring collateralized borrowing, oracle-aware risk controls, and permissionless partial liquidations.
 
-> **Status:** research MVP. GitHub Actions [run #64](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114377328) passed compilation, 18 unit/fuzz/invariant tests, gas reporting, Slither, and artifact upload. No independent audit or on-chain deployment is claimed.
+> **Status:** research MVP with security-hardening CI. The current main-branch pipeline passed **23 tests (0 failed)**, build, gas reporting, Slither, and the repository's Slither severity gate. This is an internal engineering result, not an independent audit. No deployment is claimed.
 
 ## Implemented scope
 
 - Single isolated ETH-collateral / 18-decimal ERC20-debt market.
 - Collateral supply and health-checked withdrawal.
+- Debt-free collateral withdrawal does not depend on an available oracle; debt-bearing withdrawals still require a valid health check.
 - Borrow limits from configurable LTV and liquidation-threshold basis points.
 - Repayment and permissionless partial liquidation.
 - Configurable close factor and liquidation bonus, with collateral-value cap.
 - Reentrancy protection, SafeERC20 transfers, and full-precision Math.mulDiv calculations.
+- Exact debt-token balance-delta checks on borrow, repay, and liquidation paths. Fee-on-transfer and rebasing tokens are not supported.
 - Read-only Chainlink-compatible price adapter with positive-answer, round-completeness, freshness, timestamp, and decimal-normalization checks.
 - Optional L2 sequencer-uptime feed validation and recovery grace period.
 - Liquidation seizure rounds down to avoid exceeding borrower collateral at dust boundaries.
 
-The MVP intentionally has **no interest accrual, reserve accounting, bad-debt socialization, liquidation auction, governance, pause guardian, keeper, or multi-market factory**.
+The MVP intentionally has **no interest accrual, supplier share accounting, reserve accounting, bad-debt socialization, liquidation auction, governance, pause guardian, keeper, or multi-market factory**. It is not suitable for real deposits or borrowing.
 
 ## Architecture
 
@@ -36,7 +38,7 @@ flowchart TD
 - Solidity 0.8.26
 - Foundry
 - OpenZeppelin Contracts 5.0.2 (SafeERC20, ReentrancyGuard, Math)
-- Base Sepolia testnet demonstration workflow
+- Base Sepolia deployment workflow (not executed)
 
 ## Build and test
 
@@ -48,31 +50,27 @@ forge test -vvv
 forge test --gas-report
 ```
 
-The latest passing run reported **18 tests passed, 0 failed**:
-- 10 Chainlink adapter tests, including stale/future/incomplete rounds and sequencer down/grace-period behavior.
-- 7 market tests, including LTV boundaries, repayment, withdrawal health, liquidation bonus/close factor, fuzzed borrowing, and a collateral-rounding boundary regression.
-- 1 handler-driven invariant with 256 runs and 128,000 handler calls, with zero reverts.
+**Current main-branch CI evidence:** [run #53146761059](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53146761059) completed successfully. The PR #4 suite reported **23 passed / 0 failed**, including the debt-free withdrawal/oracle-outage regression and the debt-bearing withdrawal oracle requirement. Slither and its severity gate passed. Check the linked run for the exact commit and uploaded artifacts.
 
-[Latest passing CI run #64](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114377328) also completed gas reporting and Slither, and uploaded the JSON artifact. The CI does not currently enforce a strict formatter gate.
-
-## Oracle integration
+## Oracle integration and assumptions
 
 `src/oracles/ChainlinkPriceOracle.sol` implements a read-only Chainlink AggregatorV3 adapter. For L2 deployments, configure the chain's sequencer uptime feed and a non-zero recovery grace period; otherwise pass the zero address and zero grace period. Feed address, heartbeat, decimals, quote denomination, chain support, and risk parameters must be independently verified before use. Unit tests use mocks and do not prove a specific live feed is suitable.
 
-## Security review
+The debt token must be a reviewed, standard, exact-transfer, 18-decimal ERC20. The market does not support fee-on-transfer, rebasing, callback-heavy, or malicious token semantics.
+
+## Security and release documentation
 
 - [Preliminary internal security review](audits/PRELIMINARY_SECURITY_REVIEW.md)
 - [Slither static-analysis triage](audits/SLITHER_TRIAGE.md)
 - [Threat model](audits/THREAT_MODEL.md)
 - [Independent review scope](audits/EXTERNAL_REVIEW_SCOPE.md)
+- [Release-readiness and residual-risk register](docs/RELEASE_READINESS.md)
 
-These are internal engineering documents, not an independent audit. The project still lacks supplier share accounting, interest, reserves, bad-debt handling, governance, and emergency controls.
+These are internal engineering documents, not an independent audit. The residual-risk register identifies product-design work that must precede any real-asset deployment.
 
 ## Base Sepolia demo deployment
 
-See [deployment/base-sepolia.md](deployment/base-sepolia.md) and [the deployment evidence template](deployment/RECORD_TEMPLATE.md). The workflow deploys a mock USD token, a mutable testnet-only oracle, and the market with demo parameters. It is **not** a production asset or production oracle deployment.
-
-The manual workflow requires repository secrets `BASE_SEPOLIA_RPC_URL` and `TESTNET_DEPLOYER_PRIVATE_KEY`. A prior deployment attempt failed because the deployer had **zero Base Sepolia ETH**. The workflow now checks the deployer balance before attempting deployment. Fund a fresh test-only wallet with at least 0.001 Base Sepolia ETH before rerunning. No on-chain deployment address or transaction hash is published yet.
+**Not performed.** The manual workflow is documented in [deployment/base-sepolia.md](deployment/base-sepolia.md), with a [deployment evidence template](deployment/RECORD_TEMPLATE.md). It deploys a mock USD token, a mutable testnet-only oracle, and the market with demo parameters. It is **not** a production asset or production oracle deployment. The deployment and interactive on-chain demonstration are intentionally left pending.
 
 ## License
 
