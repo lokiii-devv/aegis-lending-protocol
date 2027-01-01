@@ -47,7 +47,7 @@
 
 ## Validation coverage
 
-The V2 Foundry suite covers supplier deposits/redemptions, LTV enforcement, borrow/repay share accounting, interest-index monotonicity, reserve accrual and protection, second-supplier exchange-rate fairness, liquidation close-factor/bonus behavior, reserve-first bad-debt write-off, guardian pause/unpause authority, exact-transfer token rejection, oracle outage behavior for debt-free collateral withdrawal, and bounded accrual catch-up.
+The V2 Foundry suite covers supplier deposits/redemptions, LTV enforcement, borrow/repay share accounting, interest-index monotonicity, reserve accrual and protection, second-supplier exchange-rate fairness, liquidation close-factor/bonus behavior, reserve-first bad-debt write-off, guardian pause/unpause authority, exact-transfer token rejection on deposit and repayment, ERC20 callback reentrancy rejection, rejecting/reentrant ETH receiver behavior, oracle outage behavior for debt-free collateral withdrawal, and bounded accrual catch-up. Handler-driven invariants check single-supplier and single-borrower share reconciliation, principal/debt bounds, reserve cash backing, and asset reconciliation under generated deposit, borrow, repay, redeem, collateral, and accrual sequences.
 
 These are project-authored unit and fuzz tests. They do not constitute an independent audit, formal verification, economic solvency proof, live-oracle validation, or production readiness. The exact commit's GitHub Actions result must be checked before citing CI as passing.
 
