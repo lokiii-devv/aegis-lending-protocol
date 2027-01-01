@@ -23,8 +23,8 @@
 - **Severity:** High until reviewed.
 - **Observation:** Supplier share value, debt-share rounding, per-user principal tracking, interest-index accrual, protocol reserves, collected reserve cash, and bad-debt loss allocation interact.
 - **Risk:** A rounding or state-reconciliation error could misstate lender NAV, reserve availability, borrower debt, or loss allocation.
-- **Current controls:** Math.mulDiv, debt conversion rounding upward, exact-transfer checks, a 30-day accrual cap, unit/fuzz tests, and explicit reserve-first write-off.
-- **Required work:** Add handler-driven invariants for aggregate shares, debt shares, NAV, reserve cash/book reconciliation, and borrower principal/debt relationships. Independently review state transitions and boundary rounding.
+- **Current controls:** Math.mulDiv, debt conversion rounding upward, exact-transfer checks, a 30-day accrual cap, unit/fuzz tests, explicit reserve-first write-off, and handler-driven reconciliation invariants across three supplier and three borrower actors.
+- **Required work:** Expand NAV and reserve book/cash invariants across arbitrary account counts and all repayment/write-off sequences. Independently review state transitions and boundary rounding.
 
 ### V2-002 — No timelock or parameter governance
 
@@ -64,7 +64,7 @@
 
 ## Test evidence
 
-The V2 Foundry tests are project-authored and now include callback-token reentrancy, fee-on-transfer repayment rollback, rejecting/reentrant ETH receivers, bounded accrual, and handler-driven supplier/debt/reserve reconciliation invariants. The invariant handler exercises a single supplier and borrower; it does not prove multi-account aggregate properties. These tests are not a substitute for an independent security review, formal verification, or economic solvency proof. Refer to the current exact commit's GitHub Actions run for the latest build, test, gas, and Slither results. Do not cite a failed or superseded run as a passing result.
+The V2 Foundry tests are project-authored and now include callback-token reentrancy, fee-on-transfer repayment rollback, rejecting/reentrant ETH receivers, bounded accrual, and handler-driven supplier/debt/reserve reconciliation invariants. The invariant handler now exercises three supplier and three borrower actors and checks aggregate share reconciliation, per-account principal/debt bounds, reserve backing and asset reconciliation. It is still a bounded handler model, not a proof for arbitrary account populations. These tests are not a substitute for an independent security review, formal verification, or economic solvency proof. Refer to the current exact commit's GitHub Actions run for the latest build, test, gas, and Slither results. Do not cite a failed or superseded run as a passing result.
 
 ## Release decision
 
