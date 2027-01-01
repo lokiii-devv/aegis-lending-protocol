@@ -156,17 +156,17 @@ contract AegisMarketV2 is ReentrancyGuard {
 
     /// @notice Supply debt-token liquidity and receive non-transferable supplier shares.
     function deposit(uint256 assets) external nonReentrant returns (uint256 shares) {
-        if (assets == 0) revert ZeroAmount();
+        if (assets < 1) revert ZeroAmount();
         _accrueFully();
 
         uint256 managed = totalAssets();
         if (totalSupplierShares == 0) {
             shares = assets;
         } else {
-            if (managed == 0) revert Insolvent();
+            if (managed < 1) revert Insolvent();
             shares = Math.mulDiv(assets, totalSupplierShares, managed);
         }
-        if (shares == 0) revert ZeroAmount();
+        if (shares < 1) revert ZeroAmount();
 
         totalSupplierShares += shares;
         supplierShares[msg.sender] += shares;
@@ -267,8 +267,8 @@ contract AegisMarketV2 is ReentrancyGuard {
 
         uint256 interestPaid;
         (repaid, interestPaid) = _reduceDebt(msg.sender, requestedAssets);
-        _safeTransferFromExact(msg.sender, repaid);
         _recordCollectedReserveCash(interestPaid);
+        _safeTransferFromExact(msg.sender, repaid);
         emit Repaid(msg.sender, msg.sender, repaid, interestPaid);
     }
 
@@ -331,8 +331,8 @@ contract AegisMarketV2 is ReentrancyGuard {
         }
 
         collateral[borrower] = borrowerCollateral - seized;
-        _safeTransferFromExact(msg.sender, repaid);
         _recordCollectedReserveCash(interestPaid);
+        _safeTransferFromExact(msg.sender, repaid);
 
         (bool ok,) = msg.sender.call{value: seized}("");
         if (!ok) revert NativeTransferFailed();
@@ -380,7 +380,7 @@ contract AegisMarketV2 is ReentrancyGuard {
         uint256 debt = totalDebt();
         uint256 cash = availableLiquidity();
         uint256 liquidity = cash + debt;
-        if (debt == 0 || liquidity == 0) return baseRatePerSecond;
+        if (debt < 1) return baseRatePerSecond;
 
         uint256 utilization = Math.mulDiv(debt, BPS, liquidity);
         uint256 rate;
@@ -484,12 +484,12 @@ contract AegisMarketV2 is ReentrancyGuard {
     function _accrueFully() internal {
         if (block.timestamp < lastAccrual) revert ClockWentBackwards();
         _accrueOneStep();
-        if (lastAccrual != block.timestamp) revert AccrualBehind();
+        if (lastAccrual < block.timestamp) revert AccrualBehind();
     }
 
     function _accrueOneStep() internal returns (uint256 interestAccrued) {
         if (block.timestamp < lastAccrual) revert ClockWentBackwards();
-        if (block.timestamp == lastAccrual) return 0;
+        if (block.timestamp <= lastAccrual) return 0;
 
         if (totalDebtShares == 0) {
             lastAccrual = block.timestamp;
