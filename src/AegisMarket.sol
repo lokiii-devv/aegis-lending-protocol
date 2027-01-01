@@ -36,6 +36,7 @@ contract AegisMarket is ReentrancyGuard {
     error InsufficientCollateralForLiquidation();
     error NativeTransferFailed();
     error SelfLiquidation();
+    error UnsupportedTokenBehavior();
 
     event CollateralSupplied(address indexed account, uint256 amount);
     event CollateralWithdrawn(address indexed account, uint256 amount);
@@ -102,7 +103,7 @@ contract AegisMarket is ReentrancyGuard {
         if (newDebt > maxDebt) revert InsufficientCollateral();
 
         debt[msg.sender] = newDebt;
-        debtToken.safeTransfer(msg.sender, amount);
+        _safeTransferExact(msg.sender, amount);
         emit Borrowed(msg.sender, amount);
     }
 
@@ -113,7 +114,7 @@ contract AegisMarket is ReentrancyGuard {
         if (repaid == 0) revert ZeroAmount();
 
         debt[msg.sender] = outstanding - repaid;
-        debtToken.safeTransferFrom(msg.sender, address(this), repaid);
+        _safeTransferFromExact(msg.sender, repaid);
         emit Repaid(msg.sender, msg.sender, repaid);
     }
 
@@ -152,7 +153,7 @@ contract AegisMarket is ReentrancyGuard {
 
         debt[borrower] = outstanding - repaid;
         collateral[borrower] -= seized;
-        debtToken.safeTransferFrom(msg.sender, address(this), repaid);
+        _safeTransferFromExact(msg.sender, repaid);
 
         (bool ok,) = msg.sender.call{value: seized}("");
         if (!ok) revert NativeTransferFailed();
@@ -179,6 +180,36 @@ contract AegisMarket is ReentrancyGuard {
         uint256 value = Math.mulDiv(collateral[account], price, WAD);
         uint256 borrowLimit = Math.mulDiv(value, liquidationThresholdBps, BPS);
         return debt[account] <= borrowLimit;
+    }
+
+    /// @dev This MVP intentionally supports exact-transfer, non-rebasing debt tokens only.
+    function _safeTransferExact(address recipient, uint256 amount) internal {
+        uint256 marketBefore = debtToken.balanceOf(address(this));
+        uint256 recipientBefore = debtToken.balanceOf(recipient);
+
+        debtToken.safeTransfer(recipient, amount);
+
+        uint256 marketAfter = debtToken.balanceOf(address(this));
+        uint256 recipientAfter = debtToken.balanceOf(recipient);
+        if (
+            marketAfter > marketBefore || marketBefore - marketAfter != amount
+                || recipientAfter < recipientBefore || recipientAfter - recipientBefore != amount
+        ) revert UnsupportedTokenBehavior();
+    }
+
+    /// @dev Reject fee-on-transfer, rebasing, or otherwise non-exact debt-token transfers.
+    function _safeTransferFromExact(address payer, uint256 amount) internal {
+        uint256 marketBefore = debtToken.balanceOf(address(this));
+        uint256 payerBefore = debtToken.balanceOf(payer);
+
+        debtToken.safeTransferFrom(payer, address(this), amount);
+
+        uint256 marketAfter = debtToken.balanceOf(address(this));
+        uint256 payerAfter = debtToken.balanceOf(payer);
+        if (
+            marketAfter < marketBefore || marketAfter - marketBefore != amount
+                || payerAfter > payerBefore || payerBefore - payerAfter != amount
+        ) revert UnsupportedTokenBehavior();
     }
 
     function _readPrice() internal view returns (uint256 price) {
