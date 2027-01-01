@@ -74,13 +74,21 @@ contract ChainlinkPriceOracle is IPriceOracle {
     function _checkSequencer() internal view {
         if (address(sequencerUptimeFeed) == address(0)) return;
 
-        (, int256 status, uint256 startedAt,,) = sequencerUptimeFeed.latestRoundData();
+        (
+            uint80 roundId,
+            int256 status,
+            uint256 startedAt,
+            uint256 updatedAt,
+            uint80 answeredInRound
+        ) = sequencerUptimeFeed.latestRoundData();
+        if (
+            roundId == 0 || answeredInRound < roundId || updatedAt == 0
+                || updatedAt > block.timestamp
+        ) revert InvalidRound();
         if (status != 0) revert SequencerDown();
         if (
             startedAt == 0 || startedAt > block.timestamp
                 || block.timestamp - startedAt <= sequencerGracePeriod
-        ) {
-            revert SequencerGracePeriod();
-        }
+        ) revert SequencerGracePeriod();
     }
 }
