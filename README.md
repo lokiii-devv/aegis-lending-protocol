@@ -53,7 +53,7 @@ The latest passing run reported **18 tests passed, 0 failed**:
 - 7 market tests, including LTV boundaries, repayment, withdrawal health, liquidation bonus/close factor, fuzzed borrowing, and a collateral-rounding boundary regression.
 - 1 handler-driven invariant with 256 runs and 128,000 handler calls, with zero reverts.
 
-[Latest passing CI run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) also completed gas reporting and Slither, and uploaded the JSON artifact. The CI performs a non-mutating whitespace/patch check; it does not claim a strict formatter gate.
+[Latest passing CI run #57](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53114104721) also completed gas reporting and Slither, and uploaded the JSON artifact. The CI does not currently enforce a strict formatter gate.
 
 ## Oracle integration
 
