@@ -25,7 +25,7 @@ This does not change the original MVP and does not make either contract producti
 - Feed identity, denomination, heartbeat, decimals, chain support, and sequencer configuration are selected and verified by the deployment operator.
 - The market has no privileged configuration path or upgrade mechanism.
 
-## Residual risks and product gaps
+## Residual risks and product gaps (original MVP)
 
 | Area | Current state | Required work before any real-asset use |
 |---|---|---|
