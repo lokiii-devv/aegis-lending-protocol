@@ -47,17 +47,16 @@
 
 ## Validation coverage
 
-The V2 Foundry suite covers supplier deposits/redemptions, LTV enforcement, borrow/repay share accounting, interest-index monotonicity, reserve accrual and protection, second-supplier exchange-rate fairness, liquidation close-factor/bonus behavior, reserve-first bad-debt write-off, guardian pause/unpause authority, exact-transfer token rejection on deposit and repayment, ERC20 callback reentrancy rejection, rejecting/reentrant ETH receiver behavior, oracle outage behavior for debt-free collateral withdrawal, and bounded accrual catch-up. Handler-driven invariants check single-supplier and single-borrower share reconciliation, principal/debt bounds, reserve cash backing, and asset reconciliation under generated deposit, borrow, repay, redeem, collateral, and accrual sequences.
+The V2 Foundry suite covers supplier deposits/redemptions, LTV enforcement, borrow/repay share accounting, interest-index monotonicity, reserve accrual and protection, second-supplier exchange-rate fairness, liquidation close-factor/bonus behavior, reserve-first bad-debt write-off, guardian pause/unpause authority, exact-transfer token rejection on deposit and repayment, ERC20 callback reentrancy rejection, rejecting/reentrant ETH receiver behavior, oracle outage behavior for debt-free collateral withdrawal, and bounded accrual catch-up. Handler-driven stateful invariants exercise three suppliers and three borrowers and check aggregate supplier-share reconciliation, aggregate borrower debt-share reconciliation, each borrower's principal/debt bound, reserve-cash backing, and total-asset reconciliation under generated deposit, borrow, repay, redeem, collateral-supply/withdrawal, and accrual sequences. Additional Foundry cases exercise the utilization curve at its base/kink/full-utilization boundaries and fuzz liquidation price/request combinations to assert collateral is never over-seized.
 
 These are project-authored unit and fuzz tests. They do not constitute an independent audit, formal verification, economic solvency proof, live-oracle validation, or production readiness. The exact commit's GitHub Actions result must be checked before citing CI as passing.
 
 ## Remaining work before real assets
 
-1. Add handler-driven invariants for aggregate supplier shares, aggregate debt shares, share NAV, reserve cash/book reconciliation, and borrower debt/principal bounds.
-2. Add adversarial token, oracle, and ETH-receiver tests specifically against V2, plus liquidation fuzzing around rounding and collateral exhaustion.
-3. Independently review rate-index rounding, reserve recognition, debt-share rounding, and write-off loss allocation.
-4. Model utilization/rate parameter choices and liquidation liveness under real market data and price-gap scenarios.
-5. Specify a timelock/governance design, reserve management and recapitalization, and a migration policy before any production launch.
-6. Obtain an independent third-party review of the exact release commit and independently verify the deployment configuration.
+1. Expand invariants further to cover share NAV across arbitrary account counts and reserve recognition under every repayment/write-off sequence.
+2. Independently review rate-index rounding, reserve recognition, debt-share rounding, liquidation dust boundaries, and write-off loss allocation.
+3. Model utilization/rate parameter choices and liquidation liveness under reproducible market data and price-gap scenarios.
+4. Specify a timelock/governance design, reserve management and recapitalization, and a migration policy before any production launch.
+5. Obtain an independent third-party review of the exact release commit and independently verify the deployment configuration.
 
 Do not use this research implementation for real deposits, borrowing, or mainnet deployment.

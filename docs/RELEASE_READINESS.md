@@ -16,7 +16,7 @@
 
 AegisMarketV2 is now implemented as a separate contract in src/AegisMarketV2.sol. It adds supplier shares, indexed debt and bounded interest accrual, reserve claims and protected reserve cash, reserve-first bad-debt write-off after collateral exhaustion, and guardian pause / owner recovery controls. Its implementation notes and known limitations are in V2_IMPLEMENTATION.md; preliminary repository-internal security notes are in ../audits/V2_PRELIMINARY_SECURITY_NOTES.md.
 
-This does not change the original MVP and does not make either contract production-ready. V2 still needs handler-driven accounting invariants, further V2-specific adversarial token/oracle/receiver and liquidation fuzz tests, parameter/economic validation, a timelock governance design, and an independent third-party audit of the exact release commit.
+This does not change the original MVP and does not make either contract production-ready. V2 now has three-supplier/three-borrower stateful accounting invariants, utilization-curve boundary tests, liquidation collateral-safety fuzzing, and V2-specific callback/token/receiver adversarial tests. Parameter/economic validation, fuller NAV and reserve-lifecycle invariants, timelock governance, and an independent third-party audit of the exact release commit remain open.
 
 ## Required assumptions
 
