@@ -176,7 +176,7 @@ contract AegisMarketV2 is ReentrancyGuard {
 
     /// @notice Burn supplier shares for their pro-rata net asset value, subject to liquid cash.
     function redeem(uint256 shares) external nonReentrant returns (uint256 assets) {
-        if (shares == 0) revert ZeroAmount();
+        if (shares < 1) revert ZeroAmount();
         if (supplierWithdrawalsPaused) revert Unauthorized();
         _accrueFully();
 
@@ -184,7 +184,7 @@ contract AegisMarketV2 is ReentrancyGuard {
         if (shares > userShares) revert InsufficientShares();
         uint256 managed = totalAssets();
         assets = Math.mulDiv(shares, managed, totalSupplierShares);
-        if (assets == 0) revert ZeroAmount();
+        if (assets < 1) revert ZeroAmount();
         if (assets > availableLiquidity()) revert InsufficientLiquidity();
 
         supplierShares[msg.sender] = userShares - shares;
@@ -235,7 +235,7 @@ contract AegisMarketV2 is ReentrancyGuard {
     }
 
     function borrow(uint256 assets) external nonReentrant returns (uint256 shares) {
-        if (assets == 0) revert ZeroAmount();
+        if (assets < 1) revert ZeroAmount();
         if (borrowingPaused) revert Unauthorized();
         _accrueFully();
 
@@ -247,7 +247,7 @@ contract AegisMarketV2 is ReentrancyGuard {
         if (oldDebt + assets > maxDebt) revert InsufficientCollateral();
 
         shares = Math.mulDiv(assets, WAD, borrowIndex, Math.Rounding.Ceil);
-        if (shares == 0) revert ZeroAmount();
+        if (shares < 1) revert ZeroAmount();
 
         borrowerDebtShares[msg.sender] += shares;
         totalDebtShares += shares;
