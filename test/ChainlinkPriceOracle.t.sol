@@ -96,6 +96,27 @@ contract ChainlinkPriceOracleTest is Test {
         guarded.getPrice();
     }
 
+
+    function test_RejectsIncompleteSequencerRound() public {
+        vm.warp(2 days);
+        sequencer = new MockAggregator(0);
+        sequencer.setRound(0, block.timestamp - 2 hours, block.timestamp, 2, 1);
+        ChainlinkPriceOracle guarded =
+            new ChainlinkPriceOracle(feed, 1 hours, sequencer, 1 hours);
+        vm.expectRevert(ChainlinkPriceOracle.InvalidRound.selector);
+        guarded.getPrice();
+    }
+
+    function test_RejectsFutureSequencerTimestamp() public {
+        vm.warp(2 days);
+        sequencer = new MockAggregator(0);
+        sequencer.setRound(0, block.timestamp - 2 hours, block.timestamp + 1, 2, 2);
+        ChainlinkPriceOracle guarded =
+            new ChainlinkPriceOracle(feed, 1 hours, sequencer, 1 hours);
+        vm.expectRevert(ChainlinkPriceOracle.InvalidRound.selector);
+        guarded.getPrice();
+    }
+
     function test_AllowsPriceAfterSequencerGracePeriod() public {
         vm.warp(2 days);
         feed.setRound(2_000e8, block.timestamp, block.timestamp, 2, 2);
