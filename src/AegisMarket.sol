@@ -87,7 +87,11 @@ contract AegisMarket is ReentrancyGuard {
         if (amount > current) revert InsufficientCollateral();
 
         collateral[msg.sender] = current - amount;
-        if (!_isHealthy(msg.sender, _readPrice())) revert UnhealthyPosition();
+        // A debt-free account has no solvency constraint; do not make its exit
+        // depend on an oracle that may be stale or unavailable.
+        if (debt[msg.sender] != 0 && !_isHealthy(msg.sender, _readPrice())) {
+            revert UnhealthyPosition();
+        }
 
         (bool ok,) = msg.sender.call{value: amount}("");
         if (!ok) revert NativeTransferFailed();
