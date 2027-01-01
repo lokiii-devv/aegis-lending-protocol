@@ -77,6 +77,12 @@ contract ChainlinkPriceOracleTest is Test {
         oracle.getPrice();
     }
 
+    function test_RejectsFutureStartedAt() public {
+        feed.setRound(2_000e8, block.timestamp + 1, block.timestamp, 2, 2);
+        vm.expectRevert(ChainlinkPriceOracle.InvalidRound.selector);
+        oracle.getPrice();
+    }
+
     function test_RejectsSequencerDown() public {
         sequencer = new MockAggregator(0);
         sequencer.setRound(1, 1, block.timestamp, 2, 2);
@@ -95,7 +101,6 @@ contract ChainlinkPriceOracleTest is Test {
         vm.expectRevert(ChainlinkPriceOracle.SequencerGracePeriod.selector);
         guarded.getPrice();
     }
-
 
     function test_RejectsIncompleteSequencerRound() public {
         vm.warp(2 days);
