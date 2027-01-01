@@ -58,9 +58,15 @@ forge test --gas-report
 
 The debt token must be a reviewed, standard, exact-transfer, 18-decimal ERC20. The market does not support fee-on-transfer, rebasing, callback-heavy, or malicious token semantics.
 
-## V2 accounting research model
+## V2 implementation (separate research contract)
 
-A separate deterministic model for a proposed kinked utilization rate curve, reserve accrual, and reserve-first bad-debt waterfall is available at [scripts/aegis_v2_economic_model.py](scripts/aegis_v2_economic_model.py), with design constraints in [docs/V2_ACCOUNTING_DESIGN.md](docs/V2_ACCOUNTING_DESIGN.md). This is research scaffolding only; it does not add these features to AegisMarket or make the MVP production-ready.
+A separate implementation now exists in [src/AegisMarketV2.sol](src/AegisMarketV2.sol). It adds non-transferable supplier shares, indexed borrower debt, a kinked utilization-rate model, bounded interest accrual, reserve claims and protected reserve cash, reserve-first bad-debt write-off after collateral exhaustion, and guardian pause / owner recovery controls.
+
+- [V2 implementation notes](docs/V2_IMPLEMENTATION.md)
+- [V2 accounting design](docs/V2_ACCOUNTING_DESIGN.md)
+- [V2 Foundry tests](test/AegisMarketV2.t.sol)
+
+V2 is a separate contract, not an upgrade or migration of the MVP. Its parameters are immutable, supplier shares are non-transferable, and it has no timelock, reserve withdrawal/recapitalization, liquidation auction, or independent audit. The test suite is project-authored engineering evidence only. Do not use either contract for real assets or mainnet deployment.
 
 ## Security and release documentation
 
