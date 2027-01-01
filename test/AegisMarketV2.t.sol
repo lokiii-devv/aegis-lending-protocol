@@ -522,6 +522,50 @@ contract AegisMarketV2Test is Test {
     }
 
 
+
+    function test_RateModelUsesBaseKinkAndHighUtilizationSegments() public {
+        _deposit(1_000e18);
+        assertEq(market.currentBorrowRatePerSecond(), 1e9);
+
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        vm.prank(borrower);
+        market.borrow(800e18);
+
+        // Utilization is exactly at the 80% kink: base + slope 1.
+        assertEq(market.currentBorrowRatePerSecond(), 3e9);
+
+        vm.prank(borrower);
+        market.borrow(200e18);
+
+        // No unreserved cash remains, so utilization is 100%: base + both slopes.
+        assertEq(market.availableLiquidity(), 0);
+        assertEq(market.currentBorrowRatePerSecond(), 8e9);
+    }
+
+    function testFuzz_LiquidationNeverSeizesMoreThanCollateral(
+        uint96 rawPrice,
+        uint96 rawRequestedRepay
+    ) public {
+        _deposit(2_000e18);
+        _openPosition(1_500e18);
+
+        uint256 price = bound(uint256(rawPrice), 500e18, 1_800e18);
+        uint256 requested = bound(uint256(rawRequestedRepay), 1e12, 1_000e18);
+        oracle.setPrice(price);
+
+        uint256 collateralBefore = market.collateral(borrower);
+        uint256 debtBefore = market.debtOf(borrower);
+        vm.prank(liquidator);
+        (uint256 repaid, uint256 seized) = market.liquidate(borrower, requested);
+
+        assertGt(repaid, 0);
+        assertGt(seized, 0);
+        assertLe(seized, collateralBefore);
+        assertEq(market.collateral(borrower), collateralBefore - seized);
+        assertLt(market.debtOf(borrower), debtBefore);
+    }
+
 }
 
 contract AegisV2InvariantHandler is Test {
