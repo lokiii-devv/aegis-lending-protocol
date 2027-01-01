@@ -529,8 +529,12 @@ contract AegisV2InvariantHandler is Test {
     V2MockOracle internal immutable oracle;
     AegisMarketV2 internal immutable market;
 
-    address internal constant SUPPLIER = address(0x5150);
-    address internal constant BORROWER = address(0xB0B);
+    address[3] internal suppliers = [
+        address(0x5150), address(0x5152), address(0x5153)
+    ];
+    address[3] internal borrowers = [
+        address(0xB0B), address(0xB0C), address(0xB0D)
+    ];
 
     constructor(V2MockDebt token_, V2MockOracle oracle_, AegisMarketV2 market_) {
         token = token_;
@@ -538,59 +542,73 @@ contract AegisV2InvariantHandler is Test {
         market = market_;
     }
 
-    function deposit(uint96 rawAmount) external {
+    function supplierAt(uint256 index) external view returns (address) {
+        return suppliers[index];
+    }
+
+    function borrowerAt(uint256 index) external view returns (address) {
+        return borrowers[index];
+    }
+
+    function deposit(uint8 rawSupplier, uint96 rawAmount) external {
+        address account = suppliers[bound(uint256(rawSupplier), 0, suppliers.length - 1)];
         uint256 amount = bound(uint256(rawAmount), 1e12, 500e18);
-        token.mint(SUPPLIER, amount);
-        vm.prank(SUPPLIER);
+        token.mint(account, amount);
+        vm.prank(account);
         token.approve(address(market), type(uint256).max);
-        vm.prank(SUPPLIER);
+        vm.prank(account);
         try market.deposit(amount) {} catch {}
     }
 
-    function supplyCollateral(uint96 rawAmount) external {
+    function supplyCollateral(uint8 rawBorrower, uint96 rawAmount) external {
+        address account = borrowers[bound(uint256(rawBorrower), 0, borrowers.length - 1)];
         uint256 amount = bound(uint256(rawAmount), 1e12, 1 ether);
-        vm.deal(BORROWER, BORROWER.balance + amount);
-        vm.prank(BORROWER);
+        vm.deal(account, account.balance + amount);
+        vm.prank(account);
         market.supplyCollateral{value: amount}();
     }
 
-    function borrow(uint96 rawAmount) external {
-        uint256 value = market.collateral(BORROWER) * oracle.price() / 1e18;
+    function borrow(uint8 rawBorrower, uint96 rawAmount) external {
+        address account = borrowers[bound(uint256(rawBorrower), 0, borrowers.length - 1)];
+        uint256 value = market.collateral(account) * oracle.price() / 1e18;
         uint256 limit = value * market.loanToValueBps() / 10_000;
-        uint256 currentDebt = market.debtOf(BORROWER);
+        uint256 currentDebt = market.debtOf(account);
         uint256 available = market.availableLiquidity();
         if (limit <= currentDebt || available == 0) return;
         uint256 room = limit - currentDebt;
         if (room > available) room = available;
         uint256 amount = bound(uint256(rawAmount), 1, room);
-        vm.prank(BORROWER);
+        vm.prank(account);
         try market.borrow(amount) {} catch {}
     }
 
-    function repay(uint96 rawAmount) external {
-        uint256 outstanding = market.debtOf(BORROWER);
+    function repay(uint8 rawBorrower, uint96 rawAmount) external {
+        address account = borrowers[bound(uint256(rawBorrower), 0, borrowers.length - 1)];
+        uint256 outstanding = market.debtOf(account);
         if (outstanding == 0) return;
         uint256 amount = bound(uint256(rawAmount), 1, outstanding);
-        token.mint(BORROWER, amount);
-        vm.prank(BORROWER);
+        token.mint(account, amount);
+        vm.prank(account);
         token.approve(address(market), type(uint256).max);
-        vm.prank(BORROWER);
+        vm.prank(account);
         try market.repay(amount) {} catch {}
     }
 
-    function withdrawCollateral(uint96 rawAmount) external {
-        uint256 current = market.collateral(BORROWER);
+    function withdrawCollateral(uint8 rawBorrower, uint96 rawAmount) external {
+        address account = borrowers[bound(uint256(rawBorrower), 0, borrowers.length - 1)];
+        uint256 current = market.collateral(account);
         if (current == 0) return;
         uint256 amount = bound(uint256(rawAmount), 1, current);
-        vm.prank(BORROWER);
+        vm.prank(account);
         try market.withdrawCollateral(amount) {} catch {}
     }
 
-    function redeem(uint96 rawShares) external {
-        uint256 shares = market.supplierShares(SUPPLIER);
+    function redeem(uint8 rawSupplier, uint96 rawShares) external {
+        address account = suppliers[bound(uint256(rawSupplier), 0, suppliers.length - 1)];
+        uint256 shares = market.supplierShares(account);
         if (shares == 0) return;
         uint256 amount = bound(uint256(rawShares), 1, shares);
-        vm.prank(SUPPLIER);
+        vm.prank(account);
         try market.redeem(amount) {} catch {}
     }
 
@@ -607,7 +625,12 @@ contract AegisMarketV2InvariantTest is StdInvariant, Test {
     AegisMarketV2 internal market;
     AegisV2InvariantHandler internal handler;
 
-    address internal constant SUPPLIER = address(0x5150);
+    address[3] internal suppliers = [
+        address(0x5150), address(0x5152), address(0x5153)
+    ];
+    address[3] internal borrowers = [
+        address(0xB0B), address(0xB0C), address(0xB0D)
+    ];
     address internal constant GUARDIAN = address(0x6A);
 
     function setUp() public {
@@ -632,26 +655,36 @@ contract AegisMarketV2InvariantTest is StdInvariant, Test {
             token, oracle, address(this), GUARDIAN, risk, rates
         );
 
-        token.mint(SUPPLIER, 10_000e18);
-        vm.prank(SUPPLIER);
+        token.mint(suppliers[0], 10_000e18);
+        vm.prank(suppliers[0]);
         token.approve(address(market), type(uint256).max);
-        vm.prank(SUPPLIER);
+        vm.prank(suppliers[0]);
         market.deposit(5_000e18);
 
         handler = new AegisV2InvariantHandler(token, oracle, market);
         targetContract(address(handler));
     }
 
-    function invariant_TotalSupplierSharesMatchSingleSupplierBalance() public view {
-        assertEq(market.totalSupplierShares(), market.supplierShares(SUPPLIER));
+    function invariant_TotalSupplierSharesMatchSumOfAllSuppliers() public view {
+        uint256 sum;
+        for (uint256 i; i < suppliers.length; ++i) {
+            sum += market.supplierShares(suppliers[i]);
+        }
+        assertEq(market.totalSupplierShares(), sum);
     }
 
-    function invariant_TotalDebtSharesMatchSingleBorrowerBalance() public view {
-        assertEq(market.totalDebtShares(), market.borrowerDebtShares(address(0xB0B)));
+    function invariant_TotalDebtSharesMatchSumOfAllBorrowers() public view {
+        uint256 sum;
+        for (uint256 i; i < borrowers.length; ++i) {
+            sum += market.borrowerDebtShares(borrowers[i]);
+        }
+        assertEq(market.totalDebtShares(), sum);
     }
 
-    function invariant_PrincipalNeverExceedsIndexedBorrowerDebt() public view {
-        assertLe(market.principalOwed(address(0xB0B)), market.debtOf(address(0xB0B)));
+    function invariant_PrincipalNeverExceedsEachBorrowersIndexedDebt() public view {
+        for (uint256 i; i < borrowers.length; ++i) {
+            assertLe(market.principalOwed(borrowers[i]), market.debtOf(borrowers[i]));
+        }
     }
 
     function invariant_ReserveCashIsBackedByReserveBookAndTokenCash() public view {
@@ -665,5 +698,4 @@ contract AegisMarketV2InvariantTest is StdInvariant, Test {
             token.balanceOf(address(market)) + market.totalDebt()
         );
     }
-
 }
