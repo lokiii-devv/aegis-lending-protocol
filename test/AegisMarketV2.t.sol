@@ -259,11 +259,11 @@ contract AegisMarketV2Test is Test {
         assertGt(market.debtOf(borrower), 0);
 
         uint256 sharesBefore = market.totalDebtShares();
+        assertGt(sharesBefore, 0);
         (uint256 badDebt, uint256 reservesUsed, uint256 supplierLoss) =
             market.writeOffBadDebt(borrower);
 
         assertGt(badDebt, 0);
-        assertEq(sharesBefore, market.totalDebtShares() + 0); // The account is the only borrower.
         assertEq(market.borrowerDebtShares(borrower), 0);
         assertEq(market.totalDebtShares(), 0);
         assertGt(reservesUsed, 0);
