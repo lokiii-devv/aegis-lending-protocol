@@ -26,6 +26,8 @@ jobs:
         run: forge test -vvv
       - name: Gas report
         run: forge test --gas-report
+      - name: Verify V2 accounting research model
+        run: python3 scripts/aegis_v2_economic_model.py
       - name: Install Slither
         run: python -m pip install --upgrade slither-analyzer
       - name: Run Slither static analysis
