@@ -33,7 +33,7 @@
 | Reentrancy via ETH receiver | OpenZeppelin ReentrancyGuard | Test callbacks through malicious receiver contracts |
 | Stale/invalid price | Delegated to configured IPriceOracle | Deploy and test exact adapter/feed configuration |
 | Fee-on-transfer / rebasing debt token | Explicit 18-decimal standard-token assumption | Reject or account for non-standard tokens |
-| Liquidation rounding | Ceiling collateral seizure, caps on repay | Property tests over rounding boundaries |
+| Liquidation rounding | Floor-rounded collateral seizure, caps on repay | Boundary regression test added; broader property tests still required |
 | Oracle manipulation | None beyond adapter validity | Analyze feed market quality, heartbeat, sequencer and governance |
 | Bad initial parameters | Constructor validation | Economic calibration / risk review |
 | Market insolvency / liquidity shortage | Transfers revert when liquidity unavailable | Add utilization, reserves, bad-debt handling and market simulations |
@@ -48,5 +48,5 @@ This MVP has no interest accrual, supply-share accounting, rate model, reserve f
 - Fuzz loan-to-value and liquidation rounding.
 - Invariant tests for collateral/debt solvency and no debt creation on failed transfer.
 - Malicious ERC20 and ETH receiver tests.
-- Oracle stale, zero, negative, future timestamp, and decimal normalization tests.
+- Oracle stale, zero, negative, future timestamp, decimal normalization, and sequencer uptime/grace-period tests.
 - Economic simulation under gap moves and absent liquidators.
