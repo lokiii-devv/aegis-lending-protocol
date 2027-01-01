@@ -44,7 +44,6 @@ contract ChainlinkPriceOracleTest is Test {
     ChainlinkPriceOracle internal oracle;
 
     function setUp() public {
-        vm.warp(10 days);
         feed = new MockAggregator(8);
         oracle = new ChainlinkPriceOracle(feed, 1 hours, IAggregatorV3(address(0)), 0);
     }
@@ -80,7 +79,7 @@ contract ChainlinkPriceOracleTest is Test {
 
     function test_RejectsSequencerDown() public {
         sequencer = new MockAggregator(0);
-        sequencer.setRound(1, block.timestamp - 1 days, block.timestamp, 2, 2);
+        sequencer.setRound(1, 1, block.timestamp, 2, 2);
         ChainlinkPriceOracle guarded =
             new ChainlinkPriceOracle(feed, 1 hours, sequencer, 1 hours);
         vm.expectRevert(ChainlinkPriceOracle.SequencerDown.selector);
@@ -88,6 +87,7 @@ contract ChainlinkPriceOracleTest is Test {
     }
 
     function test_RejectsDuringSequencerGracePeriod() public {
+        vm.warp(2 days);
         sequencer = new MockAggregator(0);
         sequencer.setRound(0, block.timestamp - 30 minutes, block.timestamp, 2, 2);
         ChainlinkPriceOracle guarded =
@@ -97,6 +97,7 @@ contract ChainlinkPriceOracleTest is Test {
     }
 
     function test_AllowsPriceAfterSequencerGracePeriod() public {
+        vm.warp(2 days);
         sequencer = new MockAggregator(0);
         sequencer.setRound(0, block.timestamp - 2 hours, block.timestamp, 2, 2);
         ChainlinkPriceOracle guarded =
