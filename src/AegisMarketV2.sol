@@ -81,6 +81,7 @@ contract AegisMarketV2 is ReentrancyGuard {
     error InsufficientCollateral();
     error UnhealthyPosition();
     error HealthyPosition();
+    error SelfLiquidation();
     error InsufficientCollateralForLiquidation();
     error NativeTransferFailed();
     error DirectEtherNotAccepted();
@@ -252,6 +253,7 @@ contract AegisMarketV2 is ReentrancyGuard {
 
         // Treat share-creation rounding as principal, not as immediately accrued interest.
         uint256 newDebt = debtOf(msg.sender);
+        if (newDebt > maxDebt) revert InsufficientCollateral();
         principalOwed[msg.sender] += newDebt - oldDebt;
 
         _safeTransferExact(msg.sender, assets);
@@ -294,7 +296,7 @@ contract AegisMarketV2 is ReentrancyGuard {
         returns (uint256 repaid, uint256 seized)
     {
         if (requestedRepay == 0) revert ZeroAmount();
-        if (borrower == msg.sender) revert HealthyPosition();
+        if (borrower == msg.sender) revert SelfLiquidation();
         _accrueFully();
 
         uint256 price = _readPrice();
@@ -349,12 +351,9 @@ contract AegisMarketV2 is ReentrancyGuard {
         }
 
         badDebt = debtOf(borrower);
+        uint256 sharesToWriteOff = borrowerDebtShares[borrower];
         borrowerDebtShares[borrower] = 0;
-        totalDebtShares -= borrowerDebtShares[borrower];
-        // The previous assignment is intentionally followed by subtracting the captured shares.
-        // Capture and remove the borrower's full share balance without external interactions.
-        // (The local is reconstructed below from the debt/index ratio to avoid trust in callers.)
-        // NOTE: see corrected share accounting in the subsequent local before this function returns.
+        totalDebtShares -= sharesToWriteOff;
         principalOwed[borrower] = 0;
 
         reservesUsed = badDebt < protocolReserves ? badDebt : protocolReserves;
