@@ -2,7 +2,7 @@
 
 A Solidity lending-market MVP exploring collateralized borrowing, oracle-aware risk controls, and permissionless partial liquidations.
 
-> **Status:** research MVP with security-hardening CI. The current main-branch pipeline passed **23 tests (0 failed)**, build, gas reporting, Slither, and the repository's Slither severity gate. This is an internal engineering result, not an independent audit. No deployment is claimed.
+> **Status:** research MVP with security-hardening CI. PR #5 validation [run #53148574106](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148574106) completed **27 tests (0 failed)**, build, gas reporting, Slither, and the repository's Slither severity gate. This is internal engineering evidence, not an independent audit. No deployment is claimed.
 
 ## Implemented scope
 
@@ -50,7 +50,7 @@ forge test -vvv
 forge test --gas-report
 ```
 
-**Current main-branch CI evidence:** [run #53146761059](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53146761059) completed successfully. The PR #4 suite reported **23 passed / 0 failed**, including the debt-free withdrawal/oracle-outage regression and the debt-bearing withdrawal oracle requirement. Slither and its severity gate passed. Check the linked run for the exact commit and uploaded artifacts.
+**Latest validated PR CI:** [run #53148574106](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148574106) reported **27 passed / 0 failed** across four Foundry test suites. It includes regressions for fee-on-transfer borrow/repay rejection, rollback after a rejecting ETH receiver, blocked nested withdrawal from a reentrant receiver, and oracle-outage withdrawal behavior. Build, gas report, Slither, and the severity gate passed.
 
 ## Oracle integration and assumptions
 
