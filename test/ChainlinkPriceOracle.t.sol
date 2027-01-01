@@ -44,6 +44,7 @@ contract ChainlinkPriceOracleTest is Test {
     ChainlinkPriceOracle internal oracle;
 
     function setUp() public {
+        vm.warp(10 days);
         feed = new MockAggregator(8);
         oracle = new ChainlinkPriceOracle(feed, 1 hours, IAggregatorV3(address(0)), 0);
     }
