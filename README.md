@@ -1,8 +1,8 @@
 # Aegis Lending Protocol
 
-A Solidity lending-market MVP exploring collateralized borrowing, oracle-aware risk controls, and permissionless partial liquidations.
+A Solidity lending portfolio containing an original collateralized-lending MVP and a separate V2 research implementation with supplier shares, indexed interest, reserves, and bad-debt accounting.
 
-> **Status:** research MVP with security-hardening CI. PR #5 validation [run #53148574106](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148574106) completed **27 tests (0 failed)**, build, gas reporting, Slither, and the repository's Slither severity gate. This is internal engineering evidence, not an independent audit. No deployment is claimed.
+> **Status:** separate V2 research contract implemented. GitHub Actions [run #53154680899](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53154680899) passed build, **52 Foundry tests**, gas report, V2 accounting model, Slither, and the severity gate. This is internal engineering evidence, not an independent audit. No deployment is claimed.
 
 ## Implemented scope
 
@@ -50,7 +50,7 @@ forge test -vvv
 forge test --gas-report
 ```
 
-**Latest validated PR CI:** [run #53148574106](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53148574106) reported **27 passed / 0 failed** across four Foundry test suites. It includes regressions for fee-on-transfer borrow/repay rejection, rollback after a rejecting ETH receiver, blocked nested withdrawal from a reentrant receiver, and oracle-outage withdrawal behavior. Build, gas report, Slither, and the severity gate passed.
+**Recorded V2 branch CI:** [run #53154680899](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53154680899) reported **52 passed / 0 failed** across six Foundry suites. The V2 suite contributes 23 tests, including interest/reserve accounting, liquidation and bad-debt write-off, callback-token reentrancy rejection, failed/reentrant ETH receiver behavior, fee-token rollback, and handler-driven reconciliation invariants. Build, gas report, V2 Python model, Slither and the severity gate passed. Verify the exact merged commit's CI before treating these results as release evidence.
 
 ## Oracle integration and assumptions
 
@@ -58,9 +58,16 @@ forge test --gas-report
 
 The debt token must be a reviewed, standard, exact-transfer, 18-decimal ERC20. The market does not support fee-on-transfer, rebasing, callback-heavy, or malicious token semantics.
 
-## V2 accounting research model
+## V2 implementation (separate research contract)
 
-A separate deterministic model for a proposed kinked utilization rate curve, reserve accrual, and reserve-first bad-debt waterfall is available at [scripts/aegis_v2_economic_model.py](scripts/aegis_v2_economic_model.py), with design constraints in [docs/V2_ACCOUNTING_DESIGN.md](docs/V2_ACCOUNTING_DESIGN.md). This is research scaffolding only; it does not add these features to AegisMarket or make the MVP production-ready.
+A separate implementation now exists in [src/AegisMarketV2.sol](src/AegisMarketV2.sol). It adds non-transferable supplier shares, indexed borrower debt, a kinked utilization-rate model, bounded interest accrual, reserve claims and protected reserve cash, reserve-first bad-debt write-off after collateral exhaustion, and guardian pause / owner recovery controls.
+
+- [V2 implementation notes](docs/V2_IMPLEMENTATION.md)
+- [V2 accounting design](docs/V2_ACCOUNTING_DESIGN.md)
+- [V2 Foundry tests](test/AegisMarketV2.t.sol)
+- [V2 preliminary internal security notes](audits/V2_PRELIMINARY_SECURITY_NOTES.md)
+
+V2 is a separate contract, not an upgrade or migration of the MVP. Its parameters are immutable, supplier shares are non-transferable, and it has no timelock, reserve withdrawal/recapitalization, liquidation auction, or independent audit. The test suite is project-authored engineering evidence only. Do not use either contract for real assets or mainnet deployment.
 
 ## Security and release documentation
 

@@ -42,3 +42,10 @@ slither . --exclude-dependencies --fail-none --json slither-report.json
 ## Follow-up triage — exact-transfer balance checks
 
 The current CI severity gate allowlists Slither's `reentrancy-balance` reports only when the finding is in `AegisMarket._safeTransferExact` or `AegisMarket._safeTransferFromExact`. These helpers are reached from the public `borrow`, `repay`, and `liquidate` entrypoints, each protected by the contract's shared OpenZeppelin `nonReentrant` guard. The allowlist is intentionally narrow and does not suppress other reentrancy findings. If a future call path reaches either helper without the guard, this triage must be revisited.
+
+
+## V2 follow-up triage
+
+V2 adds two exact-transfer balance-delta helpers. Slither's `reentrancy-balance` detector flags the before/after ERC20 balance snapshots even though every V2 call path is reached only from `nonReentrant` external entrypoints: deposit, redeem, borrow, repay, and liquidate. The severity gate adds an exact source-path/function-name allowlist for only `AegisMarketV2._safeTransferExact` and `AegisMarketV2._safeTransferFromExact`; it does not suppress other V2 reentrancy findings. Repay and liquidation also follow checks-effects-interactions by recording reserve cash before ERC20 transfer calls. V2 callback-token tests assert that a nested supplier redemption fails with OpenZeppelin's reentrancy-guard error.
+
+The new V2 implementation also replaced flagged strict zero comparisons with positive-value guards where appropriate. Any additional High/Medium detector output remains blocking until it is fixed or separately and specifically justified. The gate is not a security proof and the V2 allowlist must be re-reviewed if helper call sites change.

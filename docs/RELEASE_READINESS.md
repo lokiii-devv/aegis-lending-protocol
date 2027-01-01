@@ -12,6 +12,12 @@
 - Debt-free collateral withdrawals do not require a healthy oracle; debt-bearing withdrawals still require a valid price.
 - Tests cover liquidation rounding, oracle outage behavior, fee-on-transfer token rejection, exact repayment rejection, failed ETH payout rollback, and blocked reentrant withdrawal.
 
+## Separate V2 research implementation
+
+AegisMarketV2 is now implemented as a separate contract in src/AegisMarketV2.sol. It adds supplier shares, indexed debt and bounded interest accrual, reserve claims and protected reserve cash, reserve-first bad-debt write-off after collateral exhaustion, and guardian pause / owner recovery controls. Its implementation notes and known limitations are in V2_IMPLEMENTATION.md; preliminary repository-internal security notes are in ../audits/V2_PRELIMINARY_SECURITY_NOTES.md.
+
+This does not change the original MVP and does not make either contract production-ready. V2 still needs handler-driven accounting invariants, further V2-specific adversarial token/oracle/receiver and liquidation fuzz tests, parameter/economic validation, a timelock governance design, and an independent third-party audit of the exact release commit.
+
 ## Required assumptions
 
 - The debt token is a reviewed, non-rebasing, non-fee-on-transfer, standard 18-decimal ERC20.
@@ -19,7 +25,7 @@
 - Feed identity, denomination, heartbeat, decimals, chain support, and sequencer configuration are selected and verified by the deployment operator.
 - The market has no privileged configuration path or upgrade mechanism.
 
-## Residual risks and product gaps
+## Residual risks and product gaps (original MVP)
 
 | Area | Current state | Required work before any real-asset use |
 |---|---|---|
