@@ -21,6 +21,8 @@ For local deployment, copy `.env.example` to `.env`, fill those values, and keep
 
 ## Deploy
 
+The GitHub Actions workflow performs a preflight balance check. Fund the fresh deployer with at least 0.001 Base Sepolia ETH before starting the workflow; it will stop with a clear error if the balance is below this threshold.
+
 ```bash
 forge install foundry-rs/forge-std --no-commit
 forge install OpenZeppelin/openzeppelin-contracts@v5.0.2 --no-commit
@@ -41,4 +43,4 @@ The script prints all three addresses. Read the transaction receipts and verify 
 - Add the chain ID, transaction hashes, block number, and explorer URLs to the deployment record.
 - Never copy testnet addresses into production configuration.
 
-No deployment is claimed by this repository until an actual transaction has been broadcast and independently checked.
+After a successful broadcast, copy the details into [RECORD_TEMPLATE.md](RECORD_TEMPLATE.md). No deployment is claimed by this repository until an actual transaction has been broadcast and independently checked.
