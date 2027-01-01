@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
+import {AegisMarketV2} from "../src/AegisMarketV2.sol";
+import {IPriceOracle} from "../src/interfaces/IPriceOracle.sol";
+
+contract V2MockDebt is IERC20Metadata {
+    string public constant override name = "V2 Mock USD";
+    string public constant override symbol = "v2USD";
+    uint8 public constant override decimals = 18;
+    uint256 public override totalSupply;
+    bool public feeOnTransfer;
+    mapping(address => uint256) public override balanceOf;
+    mapping(address => mapping(address => uint256)) public override allowance;
+
+    function mint(address to, uint256 amount) external {
+        balanceOf[to] += amount;
+        totalSupply += amount;
+    }
+
+    function setFeeOnTransfer(bool enabled) external {
+        feeOnTransfer = enabled;
+    }
+
+    function transfer(address to, uint256 amount) external override returns (bool) {
+        balanceOf[msg.sender] -= amount;
+        uint256 received = feeOnTransfer ? amount - 1 : amount;
+        balanceOf[to] += received;
+        totalSupply -= amount - received;
+        return true;
+    }
+
+    function approve(address spender, uint256 amount) external override returns (bool) {
+        allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external override returns (bool) {
+        uint256 allowed = allowance[from][msg.sender];
+        if (allowed != type(uint256).max) allowance[from][msg.sender] = allowed - amount;
+        balanceOf[from] -= amount;
+        uint256 received = feeOnTransfer ? amount - 1 : amount;
+        balanceOf[to] += received;
+        totalSupply -= amount - received;
+        return true;
+    }
+}
+
+contract V2MockOracle is IPriceOracle {
+    uint256 public price = 2_000e18;
+
+    function setPrice(uint256 newPrice) external {
+        price = newPrice;
+    }
+
+    function getPrice() external view returns (uint256) {
+        return price;
+    }
+}
+
+contract AegisMarketV2Test is Test {
+    V2MockDebt internal token;
+    V2MockOracle internal oracle;
+    AegisMarketV2 internal market;
+
+    address internal supplier = address(0x5150);
+    address internal supplier2 = address(0x5151);
+    address internal borrower = address(0xB0B);
+    address internal liquidator = address(0x11A);
+    address internal guardian = address(0x6A);
+
+    function setUp() public {
+        token = new V2MockDebt();
+        oracle = new V2MockOracle();
+
+        AegisMarketV2.RiskConfig memory risk = AegisMarketV2.RiskConfig({
+            loanToValueBps: 7_500,
+            liquidationThresholdBps: 8_000,
+            liquidationBonusBps: 500,
+            closeFactorBps: 5_000,
+            reserveFactorBps: 1_000
+        });
+        AegisMarketV2.RateModel memory rates = AegisMarketV2.RateModel({
+            baseRatePerSecond: 1e9,
+            slope1PerSecond: 2e9,
+            slope2PerSecond: 5e9,
+            kinkBps: 8_000,
+            maxRatePerSecond: 1e10
+        });
+        market = new AegisMarketV2(
+            token,
+            oracle,
+            address(this),
+            guardian,
+            risk,
+            rates
+        );
+
+        token.mint(supplier, 100_000e18);
+        token.mint(supplier2, 100_000e18);
+        token.mint(borrower, 10_000e18);
+        token.mint(liquidator, 10_000e18);
+        vm.deal(borrower, 20 ether);
+        vm.deal(liquidator, 20 ether);
+
+        vm.prank(supplier);
+        token.approve(address(market), type(uint256).max);
+        vm.prank(supplier2);
+        token.approve(address(market), type(uint256).max);
+        vm.prank(borrower);
+        token.approve(address(market), type(uint256).max);
+        vm.prank(liquidator);
+        token.approve(address(market), type(uint256).max);
+    }
+
+    function _deposit(uint256 amount) internal {
+        vm.prank(supplier);
+        market.deposit(amount);
+    }
+
+    function _openPosition(uint256 amount) internal {
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        vm.prank(borrower);
+        market.borrow(amount);
+    }
+
+    function test_DepositAndRedeemAtPar() public {
+        _deposit(1_000e18);
+        uint256 shares = market.supplierShares(supplier);
+        assertEq(shares, 1_000e18);
+        assertEq(market.totalAssets(), 1_000e18);
+
+        vm.prank(supplier);
+        uint256 assets = market.redeem(shares);
+
+        assertEq(assets, 1_000e18);
+        assertEq(market.supplierShares(supplier), 0);
+        assertEq(token.balanceOf(address(market)), 0);
+    }
+
+    function test_BorrowWithinLtvAndRepay() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+
+        assertGe(market.debtOf(borrower), 1_000e18);
+        assertTrue(market.isHealthy(borrower));
+        assertEq(market.availableLiquidity(), 1_000e18);
+
+        uint256 debt = market.debtOf(borrower);
+        vm.prank(borrower);
+        uint256 repaid = market.repay(debt);
+
+        assertEq(repaid, debt);
+        assertEq(market.debtOf(borrower), 0);
+    }
+
+    function test_BorrowAboveLtvReverts() public {
+        _deposit(2_000e18);
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarketV2.InsufficientCollateral.selector);
+        market.borrow(1_500e18 + 1);
+    }
+
+    function test_InterestAccruesAndAddsProtocolReserves() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        uint256 debtBefore = market.totalDebt();
+        uint256 navBefore = market.totalAssets();
+
+        vm.warp(block.timestamp + 30 days);
+        market.accrueInterest();
+
+        assertGt(market.borrowIndex(), 1e18);
+        assertGt(market.totalDebt(), debtBefore);
+        assertGt(market.protocolReserves(), 0);
+        assertGt(market.totalAssets(), navBefore);
+        assertEq(market.lastAccrual(), block.timestamp);
+    }
+
+    function test_SecondSupplierMintsSharesAtAccruedExchangeRate() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        vm.warp(block.timestamp + 30 days);
+        market.accrueInterest();
+
+        vm.prank(supplier2);
+        uint256 shares = market.deposit(1_000e18);
+
+        assertLt(shares, 1_000e18);
+        assertEq(market.supplierShares(supplier2), shares);
+    }
+
+    function test_CollectedInterestIsProtectedAsReserveCash() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        vm.warp(block.timestamp + 30 days);
+        market.accrueInterest();
+
+        uint256 debt = market.debtOf(borrower);
+        vm.prank(borrower);
+        uint256 repaid = market.repay(debt);
+
+        assertEq(repaid, debt);
+        assertGt(market.reserveCash(), 0);
+        assertLe(market.reserveCash(), market.protocolReserves());
+        assertEq(market.availableLiquidity(), token.balanceOf(address(market)) - market.reserveCash());
+    }
+
+    function test_RedeemCannotSpendReserveCash() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        vm.warp(block.timestamp + 30 days);
+        market.accrueInterest();
+        vm.prank(borrower);
+        market.repay(market.debtOf(borrower));
+
+        uint256 cashBefore = token.balanceOf(address(market));
+        uint256 reserveCash = market.reserveCash();
+        uint256 shares = market.supplierShares(supplier);
+        vm.prank(supplier);
+        uint256 assets = market.redeem(shares);
+
+        assertEq(assets, cashBefore - reserveCash);
+        assertEq(token.balanceOf(address(market)), reserveCash);
+    }
+
+    function test_LiquidationRespectsCloseFactorAndBonus() public {
+        _deposit(2_000e18);
+        _openPosition(1_500e18);
+        oracle.setPrice(1_000e18);
+
+        vm.prank(liquidator);
+        (uint256 repaid, uint256 seized) = market.liquidate(borrower, 1_500e18);
+
+        assertEq(repaid, 750e18);
+        assertEq(seized, 0.7875 ether);
+        assertEq(market.collateral(borrower), 0.2125 ether);
+        assertEq(market.debtOf(borrower), 750e18);
+    }
+
+    function test_LiquidatedPositionCanWriteOffBadDebtAgainstReservesFirst() public {
+        _deposit(2_000e18);
+        _openPosition(1_500e18);
+        vm.warp(block.timestamp + 30 days);
+        market.accrueInterest();
+        assertGt(market.protocolReserves(), 0);
+
+        oracle.setPrice(100e18);
+        vm.prank(liquidator);
+        (, uint256 seized) = market.liquidate(borrower, 1_000e18);
+        assertEq(seized, 1 ether);
+        assertEq(market.collateral(borrower), 0);
+        assertGt(market.debtOf(borrower), 0);
+
+        uint256 sharesBefore = market.totalDebtShares();
+        (uint256 badDebt, uint256 reservesUsed, uint256 supplierLoss) =
+            market.writeOffBadDebt(borrower);
+
+        assertGt(badDebt, 0);
+        assertEq(sharesBefore, market.totalDebtShares() + 0); // The account is the only borrower.
+        assertEq(market.borrowerDebtShares(borrower), 0);
+        assertEq(market.totalDebtShares(), 0);
+        assertGt(reservesUsed, 0);
+        assertGt(supplierLoss, 0);
+        assertEq(market.uncoveredBadDebt(), supplierLoss);
+        assertEq(market.protocolReserves(), 0);
+    }
+
+    function test_WriteOffRequiresExhaustedCollateral() public {
+        _deposit(2_000e18);
+        _openPosition(500e18);
+
+        vm.expectRevert(AegisMarketV2.NoBadDebtToWriteOff.selector);
+        market.writeOffBadDebt(borrower);
+    }
+
+    function test_PauseBlocksRiskyActionsButNotRepaymentOrSupply() public {
+        _deposit(2_000e18);
+        _openPosition(500e18);
+
+        vm.prank(guardian);
+        market.pauseRiskyActions();
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarketV2.Unauthorized.selector);
+        market.borrow(1);
+
+        vm.prank(supplier);
+        vm.expectRevert(AegisMarketV2.Unauthorized.selector);
+        market.redeem(1);
+
+        vm.prank(borrower);
+        market.repay(100e18);
+
+        vm.prank(supplier2);
+        market.deposit(100e18);
+    }
+
+    function test_GuardianCannotUnpause() public {
+        vm.prank(guardian);
+        market.pauseRiskyActions();
+
+        vm.prank(guardian);
+        vm.expectRevert(AegisMarketV2.Unauthorized.selector);
+        market.setPauseState(false, false, false);
+
+        market.setPauseState(false, false, false);
+        assertFalse(market.borrowingPaused());
+    }
+
+    function test_GuardianCanBeRotatedByOwner() public {
+        address newGuardian = address(0x6B);
+        market.setGuardian(newGuardian);
+        assertEq(market.guardian(), newGuardian);
+    }
+
+    function test_FeeOnTransferTokenRejectedOnDeposit() public {
+        token.setFeeOnTransfer(true);
+        vm.prank(supplier);
+        vm.expectRevert(AegisMarketV2.UnsupportedTokenBehavior.selector);
+        market.deposit(100e18);
+
+        assertEq(market.supplierShares(supplier), 0);
+        assertEq(token.balanceOf(address(market)), 0);
+    }
+
+    function test_DebtFreeCollateralWithdrawalDoesNotNeedOracle() public {
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        oracle.setPrice(0);
+
+        uint256 balanceBefore = borrower.balance;
+        vm.prank(borrower);
+        market.withdrawCollateral(0.4 ether);
+
+        assertEq(borrower.balance, balanceBefore + 0.4 ether);
+        assertEq(market.collateral(borrower), 0.6 ether);
+    }
+
+    function test_DebtPositionCannotWithdrawIntoUnhealthyState() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarketV2.UnhealthyPosition.selector);
+        market.withdrawCollateral(0.5 ether);
+    }
+
+    function test_AccrualIsCappedAndMustBeCaughtUpBeforeUserActions() public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        uint256 start = market.lastAccrual();
+        vm.warp(start + 45 days);
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarketV2.AccrualBehind.selector);
+        market.repay(1e18);
+        assertEq(market.lastAccrual(), start);
+
+        market.accrueInterest();
+        assertEq(market.lastAccrual(), start + 30 days);
+        market.accrueInterest();
+        assertEq(market.lastAccrual(), block.timestamp);
+    }
+
+    function testFuzz_BorrowAndFullRepay(uint96 rawAmount) public {
+        _deposit(10_000e18);
+        uint256 amount = bound(uint256(rawAmount), 1e12, 1_500e18);
+
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+        vm.prank(borrower);
+        market.borrow(amount);
+
+        uint256 debt = market.debtOf(borrower);
+        vm.prank(borrower);
+        uint256 repaid = market.repay(debt);
+
+        assertEq(repaid, debt);
+        assertEq(market.debtOf(borrower), 0);
+        assertEq(market.borrowerDebtShares(borrower), 0);
+    }
+
+    function testFuzz_IndexAndDebtNeverDecreaseAfterAccrual(uint32 elapsed) public {
+        _deposit(2_000e18);
+        _openPosition(1_000e18);
+        elapsed = uint32(bound(uint256(elapsed), 1, 30 days));
+
+        uint256 indexBefore = market.borrowIndex();
+        uint256 debtBefore = market.totalDebt();
+        vm.warp(block.timestamp + elapsed);
+        market.accrueInterest();
+
+        assertGe(market.borrowIndex(), indexBefore);
+        assertGe(market.totalDebt(), debtBefore);
+    }
+}
