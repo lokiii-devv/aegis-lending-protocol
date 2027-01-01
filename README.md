@@ -65,6 +65,7 @@ A separate implementation now exists in [src/AegisMarketV2.sol](src/AegisMarketV
 - [V2 implementation notes](docs/V2_IMPLEMENTATION.md)
 - [V2 accounting design](docs/V2_ACCOUNTING_DESIGN.md)
 - [V2 Foundry tests](test/AegisMarketV2.t.sol)
+- [V2 preliminary internal security notes](audits/V2_PRELIMINARY_SECURITY_NOTES.md)
 
 V2 is a separate contract, not an upgrade or migration of the MVP. Its parameters are immutable, supplier shares are non-transferable, and it has no timelock, reserve withdrawal/recapitalization, liquidation auction, or independent audit. The test suite is project-authored engineering evidence only. Do not use either contract for real assets or mainnet deployment.
 
