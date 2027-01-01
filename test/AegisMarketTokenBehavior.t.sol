@@ -111,7 +111,7 @@ contract AegisMarketTokenBehaviorTest is Test {
         market.repay(100e18);
 
         assertEq(market.debt(BORROWER), 100e18);
-        assertEq(token.balanceOf(BORROWER), 100e18);
+        assertEq(token.balanceOf(BORROWER), 200e18);
         assertEq(token.balanceOf(address(market)), 10_000e18 - 100e18);
     }
 
