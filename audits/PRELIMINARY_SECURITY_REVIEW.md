@@ -6,6 +6,10 @@
 **Scope:** `src/AegisMarket.sol`, `src/oracles/ChainlinkPriceOracle.sol`, `src/interfaces/IPriceOracle.sol`, `src/testnet/TestnetPriceOracle.sol`, and the current Foundry tests  
 **Excluded:** suitability of any particular live feed, external feed governance, deployment key management, token-specific behavior beyond stated assumptions, full economic simulations, and unreviewed future code.
 
+## Scope restriction after V2 implementation
+
+This internal review covers the original AegisMarket MVP and oracle adapter only. It does **not** review or audit the new AegisMarketV2 contract. V2 has separate preliminary internal security notes in [V2_PRELIMINARY_SECURITY_NOTES.md](V2_PRELIMINARY_SECURITY_NOTES.md); those notes are not an independent audit either. Do not treat any historical CI or review evidence for the MVP as evidence that V2 is audited or production-ready.
+
 ## Executive summary
 
 Aegis is a single-market ETH-collateral / 18-decimal ERC20-debt research MVP. It implements collateral supply and withdrawal, LTV-constrained borrowing, repayment, and partial liquidations with a close factor and collateral bonus. It uses OpenZeppelin SafeERC20, ReentrancyGuard, and full-precision Math.mulDiv.
