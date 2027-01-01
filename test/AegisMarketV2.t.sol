@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Test} from "forge-std/Test.sol";
+import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {AegisMarketV2} from "../src/AegisMarketV2.sol";
 import {IPriceOracle} from "../src/interfaces/IPriceOracle.sol";
@@ -12,6 +13,11 @@ contract V2MockDebt is IERC20Metadata {
     uint8 public constant override decimals = 18;
     uint256 public override totalSupply;
     bool public feeOnTransfer;
+    address public callbackTarget;
+    bytes public callbackData;
+    bytes public callbackResult;
+    bool public callbackAttempted;
+    bool public callbackSucceeded;
     mapping(address => uint256) public override balanceOf;
     mapping(address => mapping(address => uint256)) public override allowance;
 
@@ -24,11 +30,26 @@ contract V2MockDebt is IERC20Metadata {
         feeOnTransfer = enabled;
     }
 
+    function configureCallback(address target, bytes calldata data) external {
+        callbackTarget = target;
+        callbackData = data;
+        callbackAttempted = false;
+        callbackSucceeded = false;
+        delete callbackResult;
+    }
+
+    function _attemptCallback() internal {
+        if (callbackTarget == address(0)) return;
+        callbackAttempted = true;
+        (callbackSucceeded, callbackResult) = callbackTarget.call(callbackData);
+    }
+
     function transfer(address to, uint256 amount) external override returns (bool) {
         balanceOf[msg.sender] -= amount;
         uint256 received = feeOnTransfer ? amount - 1 : amount;
         balanceOf[to] += received;
         totalSupply -= amount - received;
+        _attemptCallback();
         return true;
     }
 
@@ -44,6 +65,7 @@ contract V2MockDebt is IERC20Metadata {
         uint256 received = feeOnTransfer ? amount - 1 : amount;
         balanceOf[to] += received;
         totalSupply -= amount - received;
+        _attemptCallback();
         return true;
     }
 }
@@ -57,6 +79,52 @@ contract V2MockOracle is IPriceOracle {
 
     function getPrice() external view returns (uint256) {
         return price;
+    }
+}
+
+
+contract V2RejectingEthReceiver {
+    AegisMarketV2 public immutable market;
+
+    constructor(AegisMarketV2 market_) {
+        market = market_;
+    }
+
+    function supply() external payable {
+        market.supplyCollateral{value: msg.value}();
+    }
+
+    function withdraw(uint256 amount) external {
+        market.withdrawCollateral(amount);
+    }
+
+    receive() external payable {
+        revert("reject ETH");
+    }
+}
+
+contract V2ReenteringEthReceiver {
+    AegisMarketV2 public immutable market;
+    bool public reentryAttempted;
+    bool public reentrySucceeded;
+
+    constructor(AegisMarketV2 market_) {
+        market = market_;
+    }
+
+    function supply() external payable {
+        market.supplyCollateral{value: msg.value}();
+    }
+
+    function withdraw(uint256 amount) external {
+        market.withdrawCollateral(amount);
+    }
+
+    receive() external payable {
+        reentryAttempted = true;
+        try market.withdrawCollateral(msg.value) {
+            reentrySucceeded = true;
+        } catch {}
     }
 }
 
@@ -401,4 +469,57 @@ contract AegisMarketV2Test is Test {
         assertGe(market.borrowIndex(), indexBefore);
         assertGe(market.totalDebt(), debtBefore);
     }
+
+    function test_FeeOnTransferTokenRejectedOnRepaymentAndRollsBackDebt() public {
+        _deposit(2_000e18);
+        _openPosition(500e18);
+        uint256 debtBefore = market.debtOf(borrower);
+        token.setFeeOnTransfer(true);
+
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarketV2.UnsupportedTokenBehavior.selector);
+        market.repay(100e18);
+
+        assertEq(market.debtOf(borrower), debtBefore);
+    }
+
+    function test_ERC20CallbackCannotReenterSupplierWithdrawal() public {
+        token.configureCallback(
+            address(market),
+            abi.encodeWithSelector(AegisMarketV2.redeem.selector, uint256(1e18))
+        );
+
+        _deposit(100e18);
+
+        assertTrue(token.callbackAttempted());
+        assertFalse(token.callbackSucceeded());
+        assertEq(
+            bytes4(token.callbackResult()),
+            bytes4(keccak256("ReentrancyGuardReentrantCall()"))
+        );
+    }
+
+    function test_RejectingEthReceiverRollsBackCollateralWithdrawal() public {
+        V2RejectingEthReceiver receiver = new V2RejectingEthReceiver(market);
+        receiver.supply{value: 1 ether}();
+
+        vm.expectRevert(AegisMarketV2.NativeTransferFailed.selector);
+        receiver.withdraw(0.25 ether);
+
+        assertEq(market.collateral(address(receiver)), 1 ether);
+    }
+
+    function test_ReentrantEthReceiverCannotWithdrawTwice() public {
+        V2ReenteringEthReceiver receiver = new V2ReenteringEthReceiver(market);
+        receiver.supply{value: 1 ether}();
+
+        receiver.withdraw(0.4 ether);
+
+        assertTrue(receiver.reentryAttempted());
+        assertFalse(receiver.reentrySucceeded());
+        assertEq(market.collateral(address(receiver)), 0.6 ether);
+        assertEq(address(receiver).balance, 0.4 ether);
+    }
+
+
 }
