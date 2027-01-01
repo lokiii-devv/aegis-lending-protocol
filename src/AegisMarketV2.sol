@@ -103,6 +103,7 @@ contract AegisMarketV2 is ReentrancyGuard {
     event BadDebtWrittenOff(address indexed borrower, uint256 debt, uint256 reservesConsumed, uint256 supplierLoss);
     event PauseStateUpdated(bool borrowing, bool supplierWithdrawals, bool collateralWithdrawals);
     event GuardianUpdated(address indexed oldGuardian, address indexed newGuardian);
+    event OwnershipTransferred(address indexed oldOwner, address indexed newOwner);
 
     constructor(
         IERC20 debtToken_,
@@ -377,7 +378,7 @@ contract AegisMarketV2 is ReentrancyGuard {
 
     function currentBorrowRatePerSecond() public view returns (uint256) {
         uint256 debt = totalDebt();
-        uint256 cash = debtToken.balanceOf(address(this));
+        uint256 cash = availableLiquidity();
         uint256 liquidity = cash + debt;
         if (debt == 0 || liquidity == 0) return baseRatePerSecond;
 
@@ -425,6 +426,14 @@ contract AegisMarketV2 is ReentrancyGuard {
         address oldGuardian = guardian;
         guardian = newGuardian;
         emit GuardianUpdated(oldGuardian, newGuardian);
+    }
+
+    function transferOwnership(address newOwner) external {
+        if (msg.sender != owner) revert Unauthorized();
+        if (newOwner == address(0)) revert InvalidConfiguration();
+        address oldOwner = owner;
+        owner = newOwner;
+        emit OwnershipTransferred(oldOwner, newOwner);
     }
 
     // -------------------------------------------------------------------------
