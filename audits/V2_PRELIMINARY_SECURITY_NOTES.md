@@ -64,6 +64,8 @@
 
 ## Test evidence
 
+Main-branch GitHub Actions [run #53158878000](https://github.com/lokiii-devv/aegis-lending-protocol/actions/runs/53158878000) passed the Solidity build, **54 Foundry tests**, gas report, V2 accounting research model, Slither scan and severity gate. Slither analyzed 19 contracts with 102 detectors and reported 17 result entries; the gate passed with no untriaged High/Medium findings.
+
 The V2 Foundry tests are project-authored and now include callback-token reentrancy, fee-on-transfer repayment rollback, rejecting/reentrant ETH receivers, bounded accrual, and handler-driven supplier/debt/reserve reconciliation invariants. The invariant handler now exercises three supplier and three borrower actors and checks aggregate share reconciliation, per-account principal/debt bounds, reserve backing and asset reconciliation. It is still a bounded handler model, not a proof for arbitrary account populations. These tests are not a substitute for an independent security review, formal verification, or economic solvency proof. Refer to the current exact commit's GitHub Actions run for the latest build, test, gas, and Slither results. Do not cite a failed or superseded run as a passing result.
 
 ## Release decision
