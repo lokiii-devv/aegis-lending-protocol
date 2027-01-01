@@ -12,6 +12,7 @@ contract MockDebt is IERC20Metadata {
     string public constant override symbol = "mUSD";
     uint8 public constant override decimals = 18;
     uint256 public override totalSupply;
+    bool public feeOnTransfer;
     mapping(address => uint256) public override balanceOf;
     mapping(address => mapping(address => uint256)) public override allowance;
 
@@ -20,9 +21,15 @@ contract MockDebt is IERC20Metadata {
         totalSupply += amount;
     }
 
+    function setFeeOnTransfer(bool enabled) external {
+        feeOnTransfer = enabled;
+    }
+
     function transfer(address to, uint256 amount) external override returns (bool) {
         balanceOf[msg.sender] -= amount;
-        balanceOf[to] += amount;
+        uint256 received = feeOnTransfer ? amount - 1 : amount;
+        balanceOf[to] += received;
+        totalSupply -= amount - received;
         return true;
     }
 
@@ -35,7 +42,9 @@ contract MockDebt is IERC20Metadata {
         uint256 allowed = allowance[from][msg.sender];
         if (allowed != type(uint256).max) allowance[from][msg.sender] = allowed - amount;
         balanceOf[from] -= amount;
-        balanceOf[to] += amount;
+        uint256 received = feeOnTransfer ? amount - 1 : amount;
+        balanceOf[to] += received;
+        totalSupply -= amount - received;
         return true;
     }
 }
@@ -49,6 +58,26 @@ contract MockPriceOracle is IPriceOracle {
     function getPrice() external view returns (uint256) {
         require(!shouldRevert, "oracle unavailable");
         return price;
+    }
+}
+
+contract RejectingEthReceiver {
+    AegisMarket public immutable market;
+
+    constructor(AegisMarket market_) {
+        market = market_;
+    }
+
+    function supply() external payable {
+        market.supplyCollateral{value: msg.value}();
+    }
+
+    function withdraw(uint256 amount) external {
+        market.withdrawCollateral(amount);
+    }
+
+    receive() external payable {
+        revert("receiver rejects ETH");
     }
 }
 
@@ -129,6 +158,33 @@ contract AegisMarketTest is Test {
         vm.prank(borrower);
         vm.expectRevert(bytes("oracle unavailable"));
         market.withdrawCollateral(0.01 ether);
+    }
+
+    function test_FeeOnTransferDebtTokenBorrowRevertsAndRollsBack() public {
+        token.setFeeOnTransfer(true);
+        vm.prank(borrower);
+        market.supplyCollateral{value: 1 ether}();
+
+        uint256 marketBalanceBefore = token.balanceOf(address(market));
+        uint256 borrowerBalanceBefore = token.balanceOf(borrower);
+        vm.prank(borrower);
+        vm.expectRevert(AegisMarket.UnsupportedTokenBehavior.selector);
+        market.borrow(100e18);
+
+        assertEq(market.debt(borrower), 0);
+        assertEq(token.balanceOf(address(market)), marketBalanceBefore);
+        assertEq(token.balanceOf(borrower), borrowerBalanceBefore);
+    }
+
+    function test_RejectingETHReceiverCannotLoseCollateralAccounting() public {
+        RejectingEthReceiver receiver = new RejectingEthReceiver(market);
+        vm.deal(address(receiver), 1 ether);
+        receiver.supply{value: 1 ether}();
+
+        vm.expectRevert(AegisMarket.NativeTransferFailed.selector);
+        receiver.withdraw(0.4 ether);
+
+        assertEq(market.collateral(address(receiver)), 1 ether);
     }
 
     function test_LiquidationRespectsCloseFactorAndBonus() public {
