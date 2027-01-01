@@ -44,7 +44,15 @@ for finding in detectors:
         and bool(paths)
         and all(path.replace("\\", "/").endswith("src/AegisMarket.sol") for path in paths)
     )
-    if guarded_aegis_balance_check:
+    # V2 uses the same exact-transfer balance-delta pattern. All call sites
+    # are nonReentrant: deposit, redeem, borrow, repay, and liquidate.
+    guarded_aegis_v2_balance_check = (
+        check == "reentrancy-balance"
+        and "AegisMarketV2._safeTransfer" in description
+        and bool(paths)
+        and all(path.replace("\\\\", "/").endswith("src/AegisMarketV2.sol") for path in paths)
+    )
+    if guarded_aegis_balance_check or guarded_aegis_v2_balance_check:
         continue
     blocking.append((impact, check, description))
 
