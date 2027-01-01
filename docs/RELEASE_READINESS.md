@@ -10,7 +10,7 @@
 - Chainlink-compatible price adapter with positive-answer, round-completeness, timestamp, freshness, decimal-normalization, and optional L2 sequencer checks.
 - Reentrancy protection and exact-transfer debt-token balance-delta checks.
 - Debt-free collateral withdrawals do not require a healthy oracle; debt-bearing withdrawals still require a valid price.
-- Tests cover liquidation rounding, oracle outage behavior, fee-on-transfer token rejection, and failed ETH payout rollback.
+- Tests cover liquidation rounding, oracle outage behavior, fee-on-transfer token rejection, exact repayment rejection, failed ETH payout rollback, and blocked reentrant withdrawal.
 
 ## Required assumptions
 
@@ -35,7 +35,7 @@
 
 ## Test and automation evidence
 
-The security-hardening pipeline runs build, Foundry tests, gas report, Slither, and a narrow Slither severity gate. PR #4 added regression coverage for debt-free withdrawal during oracle outage and continued oracle enforcement for debt-bearing withdrawals. Additional adversarial tests on this branch cover fee-on-transfer debt-token rejection and atomic rollback when a collateral recipient rejects ETH.
+The security-hardening pipeline runs build, Foundry tests, gas report, Slither, and a narrow Slither severity gate. PR #4 added regression coverage for debt-free withdrawal during oracle outage and continued oracle enforcement for debt-bearing withdrawals. Additional adversarial regressions cover fee-on-transfer debt-token rejection on borrow and repay, atomic rollback when a collateral recipient rejects ETH, and a reentrant receiver attempting a nested withdrawal. The PR branch CI run #53148574106 passed 27 tests with 0 failures, gas reporting, Slither, and the severity gate.
 
 A passing unit/invariant/fuzz suite and static-analysis gate are valuable engineering evidence. They do not prove economic solvency, oracle suitability, absence of vulnerabilities, or production readiness. Confirm the current commit's CI run before treating these results as release evidence.
 
