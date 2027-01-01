@@ -64,7 +64,7 @@
 
 ## Test evidence
 
-The V2 Foundry tests are project-authored. They are not a substitute for an independent security review, formal verification, or economic solvency proof. Refer to the current exact commit's GitHub Actions run for the latest build, test, gas, and Slither results. Do not cite a failed or superseded run as a passing result.
+The V2 Foundry tests are project-authored and now include callback-token reentrancy, fee-on-transfer repayment rollback, rejecting/reentrant ETH receivers, bounded accrual, and handler-driven supplier/debt/reserve reconciliation invariants. The invariant handler exercises a single supplier and borrower; it does not prove multi-account aggregate properties. These tests are not a substitute for an independent security review, formal verification, or economic solvency proof. Refer to the current exact commit's GitHub Actions run for the latest build, test, gas, and Slither results. Do not cite a failed or superseded run as a passing result.
 
 ## Release decision
 
