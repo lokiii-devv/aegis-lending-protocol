@@ -1,6 +1,6 @@
 # Aegis V2 accounting and risk-control design (research specification)
 
-**Status:** design proposal only. This document does not add interest, supplier shares, reserves, bad-debt accounting, governance, or pause controls to the deployed MVP. The current `AegisMarket` remains unchanged and must not be used with real assets.
+**Status:** accounting design for the separate research contract `src/AegisMarketV2.sol`. The original `AegisMarket` MVP remains unchanged. Implementation details and limitations are tracked in [V2_IMPLEMENTATION.md](V2_IMPLEMENTATION.md). Neither contract is approved for real assets.
 
 ## Why a separate V2 is required
 
