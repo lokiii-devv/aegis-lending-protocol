@@ -12,7 +12,7 @@ The reviewed MVP is a single-market ETH-collateral / 18-decimal ERC20 debt contr
 
 The implementation is deliberately narrower than a production lending system. It has no supplier share accounting, interest accrual, utilization/rate model, reserve factor, bad-debt socialization, auction, governance, pause guardian, keeper, or multi-market factory. Liquidity is provisioned by transferring debt tokens to the market outside the contract. The production price source must independently guarantee a correctly scaled and fresh price.
 
-## Findings and residual risks
+## Findings\n\n### AEGIS-001 — Oracle adapter validates data shape but cannot prove feed suitability\n\n- **Severity:** High if configured with an unsuitable feed; configuration-dependent.\n- **Location:** `src/oracles/ChainlinkPriceOracle.sol`\n- **Status:** New adapter implementation with unit tests; not independently reviewed.\n- **Controls:** positive answer, complete round, non-zero timestamps, max-age check, future timestamp rejection, 18-decimal normalization, and optional sequencer-down/grace-period checks.\n- **Residual risk:** feed address, denomination, heartbeat, deviation characteristics, sequencer feed, and chain-specific assumptions must be validated for each deployment. A valid response from the wrong feed can still cause incorrect collateral valuation.\n- **Required validation:** pin and document the exact feed configuration, test against the selected feed on a fork, and model price gaps and unavailable liquidators.\n and residual risks
 
 ### AEGIS-001 — Oracle validity and asset suitability are external trust assumptions
 
