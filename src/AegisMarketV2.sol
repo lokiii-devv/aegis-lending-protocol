@@ -125,6 +125,9 @@ contract AegisMarketV2 is ReentrancyGuard {
                 || rates_.kinkBps == 0 || rates_.kinkBps >= BPS
                 || rates_.maxRatePerSecond == 0
                 || rates_.maxRatePerSecond > MAX_RATE_PER_SECOND
+                || rates_.baseRatePerSecond > rates_.maxRatePerSecond
+                || rates_.slope1PerSecond > rates_.maxRatePerSecond
+                || rates_.slope2PerSecond > rates_.maxRatePerSecond
                 || rates_.baseRatePerSecond + rates_.slope1PerSecond + rates_.slope2PerSecond
                     > rates_.maxRatePerSecond
         ) revert InvalidConfiguration();
