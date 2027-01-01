@@ -143,9 +143,10 @@ contract AegisMarket is ReentrancyGuard {
         if (repaid > collateralRepayLimit) repaid = collateralRepayLimit;
         if (repaid == 0) revert InsufficientCollateralForLiquidation();
 
-        uint256 baseCollateral = Math.mulDiv(repaid, WAD, price, Math.Rounding.Ceil);
+        // Round collateral seizure down: rounding up twice can exceed the borrower's balance by 1 wei.
+        uint256 baseCollateral = Math.mulDiv(repaid, WAD, price);
         seized = Math.mulDiv(
-            baseCollateral, BPS + liquidationBonusBps, BPS, Math.Rounding.Ceil
+            baseCollateral, BPS + liquidationBonusBps, BPS
         );
         if (seized > collateral[borrower]) revert InsufficientCollateralForLiquidation();
 
