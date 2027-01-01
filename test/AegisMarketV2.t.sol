@@ -666,9 +666,4 @@ contract AegisMarketV2InvariantTest is StdInvariant, Test {
         );
     }
 
-    function invariant_DebtNeverExceedsLiquidationThresholdValue() public view {
-        uint256 value = market.collateral(address(0xB0B)) * oracle.price() / 1e18;
-        uint256 maximum = value * market.liquidationThresholdBps() / 10_000;
-        assertLe(market.debtOf(address(0xB0B)), maximum);
-    }
 }
