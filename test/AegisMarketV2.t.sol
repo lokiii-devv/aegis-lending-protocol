@@ -217,8 +217,9 @@ contract AegisMarketV2Test is Test {
         _openPosition(1_000e18);
         vm.warp(block.timestamp + 30 days);
         market.accrueInterest();
+        uint256 borrowerDebt = market.debtOf(borrower);
         vm.prank(borrower);
-        market.repay(market.debtOf(borrower));
+        market.repay(borrowerDebt);
 
         uint256 cashBefore = token.balanceOf(address(market));
         uint256 reserveCash = market.reserveCash();
